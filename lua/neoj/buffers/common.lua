@@ -2,7 +2,7 @@ local Ui = require("neoj.lib.ui")
 local Component = require("neoj.lib.ui.component")
 local util = require("neoj.lib.util")
 local config = require("neoj.config")
-local git = require("neoj.lib.git")
+-- git module removed; CommitEntry branch_info no longer used
 
 local text = Ui.text
 local col = Ui.col
@@ -20,7 +20,7 @@ end)
 
 M.Diff = Component.new(function(diff)
   return col.tag("Diff")({
-    text(string.format("%s %s", diff.kind, diff.file), { line_hl = "NeogitDiffHeader" }),
+    text(string.format("%s %s", diff.kind, diff.file), { line_hl = "NeojDiffHeader" }),
     M.DiffHunks(diff),
   }, { foldable = true, folded = false, context = true })
 end)
@@ -55,30 +55,19 @@ local diff_delete_start_2 = " -"
 local HunkLine = Component.new(function(line)
   local line_hl
 
-  -- TODO: Should use file mode, not merge head
-  if git.repo.state.merge.head then
-    if
-      line:match("..<<<<<<<")
-      or line:match("..|||||||")
-      or line:match("..=======")
-      or line:match("..>>>>>>>")
-    then
-      line_hl = "NeogitHunkMergeHeader"
-    elseif string.sub(line, 1, 1) == diff_add_start or string.sub(line, 1, 2) == diff_add_start_2 then
-      line_hl = "NeogitDiffAdd"
-    elseif string.sub(line, 1, 1) == diff_delete_start or string.sub(line, 1, 2) == diff_delete_start_2 then
-      line_hl = "NeogitDiffDelete"
-    else
-      line_hl = "NeogitDiffContext"
-    end
+  if
+    line:match("..<<<<<<<")
+    or line:match("..|||||||")
+    or line:match("..=======")
+    or line:match("..>>>>>>>")
+  then
+    line_hl = "NeojHunkMergeHeader"
+  elseif string.sub(line, 1, 1) == diff_add_start then
+    line_hl = "NeojDiffAdd"
+  elseif string.sub(line, 1, 1) == diff_delete_start then
+    line_hl = "NeojDiffDelete"
   else
-    if string.sub(line, 1, 1) == diff_add_start then
-      line_hl = "NeogitDiffAdd"
-    elseif string.sub(line, 1, 1) == diff_delete_start then
-      line_hl = "NeogitDiffDelete"
-    else
-      line_hl = "NeogitDiffContext"
-    end
+    line_hl = "NeojDiffContext"
   end
 
   return text(line, { line_hl = line_hl })
@@ -86,7 +75,7 @@ end)
 
 M.Hunk = Component.new(function(props)
   return col.tag("Hunk")({
-    text.line_hl("NeogitHunkHeader")(props.header),
+    text.line_hl("NeojHunkHeader")(props.header),
     col.tag("HunkContent")(map(props.content, HunkLine)),
   }, { foldable = true, folded = props.folded or false, context = true, hunk = props.hunk })
 end)
@@ -120,7 +109,7 @@ local function build_graph(graph, opts)
         char = ""
       end
 
-      return text(char, { highlight = string.format("NeogitGraph%s", g.color) })
+      return text(char, { highlight = string.format("NeojGraph%s", g.color) })
     end)
   else
     return { text(graph, { highlight = "Include" }) }
@@ -136,14 +125,14 @@ end
 --   "E" if the signature cannot be checked (e.g. missing key)
 --   and "N" for no signature
 local highlight_for_signature = {
-  G = "NeogitSignatureGood",
-  B = "NeogitSignatureBad",
-  U = "NeogitSignatureGoodUnknown",
-  X = "NeogitSignatureGoodExpired",
-  Y = "NeogitSignatureGoodExpiredKey",
-  R = "NeogitSignatureGoodRevokedKey",
-  E = "NeogitSignatureMissing",
-  N = "NeogitSignatureNone",
+  G = "NeojSignatureGood",
+  B = "NeojSignatureBad",
+  U = "NeojSignatureGoodUnknown",
+  X = "NeojSignatureGoodExpired",
+  Y = "NeojSignatureGoodExpiredKey",
+  R = "NeojSignatureGoodRevokedKey",
+  E = "NeojSignatureMissing",
+  N = "NeojSignatureNone",
 }
 
 ---@param commit CommitLogEntry
@@ -154,17 +143,18 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
   local ref_last = {}
   local info = { head = nil, locals = {}, remotes = {}, tags = {} }
 
-  -- Parse out ref names
-  if args.decorate and commit.ref_name ~= "" then
-    info = git.log.branch_info(commit.ref_name, remotes)
+  -- Parse out ref names (legacy, not used in JJ mode)
+  if args.decorate and commit.ref_name and commit.ref_name ~= "" then
+    -- Branch decoration not available in JJ mode
+    info = info
 
     -- Render local only branches first
     for name, _ in pairs(info.locals) do
       if name:match("^refs/") then
-        table.insert(ref_last, text(name, { highlight = "NeogitGraphGray" }))
+        table.insert(ref_last, text(name, { highlight = "NeojGraphGray" }))
         table.insert(ref_last, text(" "))
       elseif info.remotes[name] == nil then
-        local branch_highlight = info.head == name and "NeogitBranchHead" or "NeogitBranch"
+        local branch_highlight = info.head == name and "NeojBranchHead" or "NeojBranch"
         table.insert(ref, text(name, { highlight = branch_highlight }))
         table.insert(ref, text(" "))
       end
@@ -173,20 +163,20 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
     -- Render tracked (local+remote) branches next
     for name, remotes in pairs(info.remotes) do
       if #remotes == 1 then
-        table.insert(ref, text(remotes[1] .. "/", { highlight = "NeogitRemote" }))
+        table.insert(ref, text(remotes[1] .. "/", { highlight = "NeojRemote" }))
       end
       if #remotes > 1 then
-        table.insert(ref, text("{" .. table.concat(remotes, ",") .. "}/", { highlight = "NeogitRemote" }))
+        table.insert(ref, text("{" .. table.concat(remotes, ",") .. "}/", { highlight = "NeojRemote" }))
       end
-      local branch_highlight = info.head == name and "NeogitBranchHead" or "NeogitBranch"
+      local branch_highlight = info.head == name and "NeojBranchHead" or "NeojBranch"
       local locally = info.locals[name] ~= nil
-      table.insert(ref, text(name, { highlight = locally and branch_highlight or "NeogitRemote" }))
+      table.insert(ref, text(name, { highlight = locally and branch_highlight or "NeojRemote" }))
       table.insert(ref, text(" "))
     end
 
     -- Render tags
     for _, tag in pairs(info.tags) do
-      table.insert(ref, text(tag, { highlight = "NeogitTagName" }))
+      table.insert(ref, text(tag, { highlight = "NeojTagName" }))
       table.insert(ref, text(" "))
     end
   end
@@ -204,20 +194,20 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
     details = col.padding_left(#commit.abbreviated_commit + 1) {
       row(util.merge(graph, {
         text(" "),
-        text("Author:     ", { highlight = "NeogitSubtleText" }),
-        text(commit.author_name, { highlight = "NeogitGraphAuthor" }),
+        text("Author:     ", { highlight = "NeojSubtleText" }),
+        text(commit.author_name, { highlight = "NeojGraphAuthor" }),
         text(" <"),
         text(commit.author_email),
         text(">"),
       })),
       row(util.merge(graph, {
         text(" "),
-        text("AuthorDate: ", { highlight = "NeogitSubtleText" }),
+        text("AuthorDate: ", { highlight = "NeojSubtleText" }),
         text(commit.author_date),
       })),
       row(util.merge(graph, {
         text(" "),
-        text("Commit:     ", { highlight = "NeogitSubtleText" }),
+        text("Commit:     ", { highlight = "NeojSubtleText" }),
         text(commit.committer_name),
         text(" <"),
         text(commit.committer_email),
@@ -225,7 +215,7 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
       })),
       row(util.merge(graph, {
         text(" "),
-        text("CommitDate: ", { highlight = "NeogitSubtleText" }),
+        text("CommitDate: ", { highlight = "NeojSubtleText" }),
         text(commit.committer_date),
       })),
       row(graph),
@@ -250,7 +240,7 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
             return lines
           end
         end),
-        { highlight = "NeogitCommitViewDescription" }
+        { highlight = "NeojCommitViewDescription" }
       ),
     }
   end
@@ -263,7 +253,7 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
       util.merge({
         text(commit.abbreviated_commit, {
           highlight = commit.verification_flag and highlight_for_signature[commit.verification_flag]
-            or "NeogitObjectId",
+            or "NeojObjectId",
         }),
         text(" "),
       }, graph, { text(" ") }, ref, ref_last, { text(commit.subject) }),
@@ -272,7 +262,7 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
           { " ", "Constant" },
           {
             util.str_clamp(commit.author_name, 30 - (#date > 10 and #date or 10)),
-            "NeogitGraphAuthor",
+            "NeojGraphAuthor",
           },
           { util.str_min_width(date, 10), "Special" },
         },

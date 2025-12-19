@@ -1,7 +1,7 @@
 -- NOTE: `v_` prefix stands for visual mode actions, `n_` for normal mode.
 --
 local a = require("plenary.async")
-local git = require("neoj.lib.git")
+local jj = require("neoj.lib.jj")
 local popups = require("neoj.popups")
 local logger = require("neoj.logger")
 local input = require("neoj.lib.input")
@@ -344,12 +344,7 @@ end
 ---@param self StatusBuffer
 ---@return fun(): nil
 M.v_push_popup = function(self)
-  return popups.open("push", function(p)
-    local commits = self.buffer.ui:get_commits_in_selection()
-    if #commits == 1 then
-      p { commit = commits[1] }
-    end
-  end)
+  return popups.open("jj_push")
 end
 
 ---@param self StatusBuffer
@@ -437,13 +432,13 @@ end
 ---@param _self StatusBuffer
 ---@return fun(): nil
 M.v_fetch_popup = function(_self)
-  return popups.open("fetch")
+  return popups.open("jj_fetch")
 end
 
 ---@param _self StatusBuffer
 ---@return fun(): nil
 M.v_pull_popup = function(_self)
-  return popups.open("pull")
+  return popups.open("jj_fetch")
 end
 
 ---@param _self StatusBuffer
@@ -704,7 +699,7 @@ end
 ---@return fun(): nil
 M.n_command_history = function(_self)
   return a.void(function()
-    require("neoj.buffers.git_command_history"):new():show()
+    require("neoj.buffers.command_history"):new():show()
   end)
 end
 
@@ -712,7 +707,7 @@ end
 ---@return fun(): nil
 M.n_show_refs = function(_self)
   return a.void(function()
-    require("neoj.buffers.refs_view").new(git.refs.list_parsed(), git.repo.worktree_root):open()
+    require("neoj.buffers.refs_view").new():open()
   end)
 end
 
@@ -722,10 +717,6 @@ M.n_yank_selected = function(self)
   return function()
     local yank = self.buffer.ui:get_yankable_under_cursor()
     if yank then
-      if yank:match("^stash@{%d+}") then
-        yank = git.rev_parse.oid(yank:match("^(stash@{%d+})"))
-      end
-
       yank = string.format("'%s'", yank)
       vim.cmd.let("@+=" .. yank)
       vim.cmd.echo(yank)
@@ -1377,9 +1368,7 @@ end
 ---@param self StatusBuffer
 ---@return fun(): nil
 M.n_push_popup = function(self)
-  return popups.open("push", function(p)
-    p { commit = self.buffer.ui:get_commit_under_cursor() }
-  end)
+  return popups.open("jj_push")
 end
 
 ---@param self StatusBuffer
@@ -1505,13 +1494,13 @@ end
 ---@param _self StatusBuffer
 ---@return fun(): nil
 M.n_fetch_popup = function(_self)
-  return popups.open("fetch")
+  return popups.open("jj_fetch")
 end
 
 ---@param _self StatusBuffer
 ---@return fun(): nil
 M.n_pull_popup = function(_self)
-  return popups.open("pull")
+  return popups.open("jj_fetch")
 end
 
 ---@param _self StatusBuffer
@@ -1633,6 +1622,147 @@ M.n_prev_section = function(self)
 
     self.buffer:win_exec("norm! gg")
   end
+end
+
+---@param _self StatusBuffer
+---@return fun(): nil
+M.n_describe_popup = function(_self)
+  return popups.open("describe")
+end
+
+---@param self StatusBuffer
+---@return fun(): nil
+M.v_describe_popup = function(self)
+  return popups.open("describe")
+end
+
+---@param _self StatusBuffer
+---@return fun(): nil
+M.n_bookmark_popup = function(_self)
+  return popups.open("bookmark")
+end
+
+---@param self StatusBuffer
+---@return fun(): nil
+M.v_bookmark_popup = function(self)
+  return popups.open("bookmark")
+end
+
+-- ==========================================================================
+-- JJ-specific actions
+-- ==========================================================================
+
+---Discard changes to a file using jj restore
+---@param self StatusBuffer
+---@return fun(): nil
+M.n_jj_discard = function(self)
+  return a.void(function()
+    local selection = self.buffer.ui:get_selection()
+    if not selection.section then
+      return
+    end
+
+    local section = selection.section.name
+
+    if selection.item and selection.item.name then
+      -- Discard single file
+      local name = selection.item.name
+      if not input.get_permission(("Discard changes to %q?"):format(name)) then
+        return
+      end
+
+      if section == "untracked" then
+        -- For untracked: just delete the file
+        vim.fn.delete(selection.item.absolute_path)
+      else
+        -- For working copy: jj restore the file
+        jj.cli.restore.files(name).call({ await = true })
+      end
+
+      notification.info("Discarded: " .. name)
+    elseif selection.section then
+      -- Discard entire section
+      if not input.get_permission(("Discard all %s?"):format(section)) then
+        return
+      end
+
+      if section == "untracked" then
+        for _, item in ipairs(selection.section.items or {}) do
+          vim.fn.delete(item.absolute_path)
+        end
+      else
+        jj.cli.restore.call({ await = true })
+      end
+
+      notification.info("Discarded all " .. section)
+    end
+
+    self:dispatch_refresh(nil, "jj_discard")
+  end)
+end
+
+---Abandon the current change
+---@param self StatusBuffer
+---@return fun(): nil
+M.n_jj_abandon = function(self)
+  return a.void(function()
+    if not input.get_permission("Abandon current change?") then
+      return
+    end
+
+    local result = jj.cli.abandon.call({ await = true })
+    if result.code == 0 then
+      notification.info("Abandoned change")
+    else
+      notification.error("Abandon failed: " .. table.concat(result.stderr or {}, "\n"))
+    end
+
+    self:dispatch_refresh(nil, "jj_abandon")
+  end)
+end
+
+---Undo the last jj operation
+---@param self StatusBuffer
+---@return fun(): nil
+M.n_jj_undo = function(self)
+  return a.void(function()
+    local result = jj.cli.undo.call({ await = true })
+    if result.code == 0 then
+      notification.info("Undo successful")
+    else
+      notification.error("Undo failed: " .. table.concat(result.stderr or {}, "\n"))
+    end
+
+    self:dispatch_refresh(nil, "jj_undo")
+  end)
+end
+
+---Redo the last undone jj operation
+---@param self StatusBuffer
+---@return fun(): nil
+M.n_jj_redo = function(self)
+  return a.void(function()
+    local result = jj.cli.redo.call({ await = true })
+    if result.code == 0 then
+      notification.info("Redo successful")
+    else
+      notification.error("Redo failed: " .. table.concat(result.stderr or {}, "\n"))
+    end
+
+    self:dispatch_refresh(nil, "jj_redo")
+  end)
+end
+
+---@param _self StatusBuffer
+---@return fun(): nil
+M.n_squash_popup = function(_self)
+  return popups.open("squash")
+end
+
+---@param self StatusBuffer
+---@return fun(): nil
+M.v_squash_popup = function(self)
+  return popups.open("squash")
 end
 
 return M

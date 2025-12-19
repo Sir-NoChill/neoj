@@ -10,7 +10,7 @@ local function create(message, level, opts)
   end
 
   vim.schedule(function()
-    vim.notify(message, level, { title = "Neogit", icon = config.values.notification_icon })
+    vim.notify(message, level, { title = "Neoj", icon = config.values.notification_icon })
   end)
 end
 

@@ -6,7 +6,7 @@
 
 -- User configuration section
 local default_config = {
-  plugin = "neogit",
+  plugin = "neoj",
 
   use_console = vim.env.NEOJ_LOG_CONSOLE or false,
   highlights = vim.env.NEOJ_LOG_HIGHLIGHTS or (vim.env.NEOJ_LOG_CONSOLE or false),

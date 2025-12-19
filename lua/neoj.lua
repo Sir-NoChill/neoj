@@ -63,7 +63,7 @@ function M.setup(opts)
   end
 
   M.lib = require("neoj.lib")
-  M.cli = M.lib.git.cli
+  M.cli = require("neoj.lib.jj").cli
   M.popups = require("neoj.popups")
   M.config = config
   M.notification = require("neoj.lib.notification")
@@ -83,8 +83,8 @@ local function construct_opts(opts)
   end
 
   if not opts.cwd then
-    local git = require("neoj.lib.git")
-    opts.cwd = git.cli.worktree_root(".")
+    local jj = require("neoj.lib.jj")
+    opts.cwd = jj.cli.workspace_root(".") -- find .jj dir
 
     if opts.cwd == "" then
       opts.cwd = vim.uv.cwd()
@@ -107,11 +107,17 @@ local function open_status_buffer(opts)
   local status = require("neoj.buffers.status")
   local config = require("neoj.config")
 
-  -- We need to construct the repo instance manually here since the actual CWD may not be the directory neogit is
-  -- going to open into. We will use vim.fn.lcd() in the status buffer constructor, so this will eventually be
+  -- We need to construct the repo instance manually here since the actual CWD
+  -- may not be the directory neogit is going to open into. We will use
+  -- vim.fn.lcd() in the status buffer constructor, so this will eventually be
   -- correct.
-  local repo = require("neoj.lib.git.repository").instance(opts.cwd)
-  status.new(config.values, repo.worktree_root, opts.cwd):open(opts.kind):dispatch_refresh()
+  local repo = require("neoj.lib.jj.repository").instance(opts.cwd)
+  if not repo then
+    return
+  end
+  status.new(config.values, repo.workspace_root, opts.cwd)
+    :open(opts.kind)
+    :dispatch_refresh()
 end
 
 ---@alias Popup
@@ -151,42 +157,38 @@ function M.open(opts)
 
   opts = construct_opts(opts)
 
-  local git = require("neoj.lib.git")
-  if not git.cli.is_inside_worktree(opts.cwd) then
+  local jj = require("neoj.lib.jj")
+  if not jj.cli.is_jj_repo(opts.cwd) then
     local input = require("neoj.lib.input")
     if input.get_permission(("Initialize repository in %s?"):format(opts.cwd)) then
-      git.init.create(opts.cwd)
+      M.notification.error("The current working directory is not a jj repository")
+      return
+      -- logger.debug("[JJ REPO]: TODO: Implement create repo")
+      -- jj.cli.create(opts.cwd)
     else
-      M.notification.error("The current working directory is not a git repository")
+      M.notification.error("The current working directory is not a jj repository")
       return
     end
   end
 
   if opts[1] ~= nil then
-    local a = require("plenary.async")
-    local cb = function()
-      open_popup(opts[1])
-    end
-
-    a.void(function()
-      git.repo:dispatch_refresh { source = "popup", callback = cb }
-    end)()
+    open_popup(opts[1])
   else
     open_status_buffer(opts)
   end
 end
 
 -- This can be used to create bindable functions for custom keybindings:
---   local neogit = require("neogit")
---   vim.keymap.set('n', '<leader>gcc', neogit.action('commit', 'commit', { '--verbose', '--all' }))
+--   local neoj = require("neoj")
+--   vim.keymap.set('n', '<leader>gd', neoj.action('describe', 'describe', {}))
 --
----@param popup  string Name of popup, as found in `lua/neogit/popups/*`
----@param action string Name of action for popup, found in `lua/neogit/popups/*/actions.lua`
----@param args   table? CLI arguments to pass to git command
+---@param popup  string Name of popup, as found in `lua/neoj/popups/*`
+---@param action string Name of action for popup, found in `lua/neoj/popups/*/actions.lua`
+---@param args   table? CLI arguments to pass to jj command
 ---@return function
 function M.action(popup, action, args)
   local util = require("neoj.lib.util")
-  local git = require("neoj.lib.git")
+  local jj = require("neoj.lib.jj")
   local a = require("plenary.async")
 
   args = args or {}
@@ -203,20 +205,16 @@ function M.action(popup, action, args)
       if ok then
         local fn = actions[action]
         if fn then
-          local action = function()
-            fn {
-              close = function() end,
-              state = { env = {} },
-              get_arguments = function()
-                return args
-              end,
-              get_internal_arguments = function()
-                return internal_args
-              end,
-            }
-          end
-
-          git.repo:dispatch_refresh { source = "action", callback = action }
+          fn {
+            close = function() end,
+            state = { env = {} },
+            get_arguments = function()
+              return args
+            end,
+            get_internal_arguments = function()
+              return internal_args
+            end,
+          }
         else
           M.notification.error(
             string.format(
@@ -286,7 +284,7 @@ function M.complete(arglead)
 end
 
 function M.get_log_file_path()
-  return vim.fn.stdpath("cache") .. "/neogit.log"
+  return vim.fn.stdpath("cache") .. "/neoj.log"
 end
 
 function M.get_config()

@@ -101,14 +101,14 @@ end
 ---| "floating_console" Open in a floating window across the bottom of the screen
 ---| "auto" vsplit if window would have 80 cols, otherwise split
 
----@class NeogitCommitBufferConfig Commit buffer options
+---@class NeojCommitBufferConfig Commit buffer options
 ---@field kind WindowKind The type of window that should be opened
 ---@field verify_commit boolean Show commit signature information in the buffer
 
----@class NeogitConfigPopup Popup window options
+---@class NeojConfigPopup Popup window options
 ---@field kind WindowKind The type of window that should be opened
 
----@class NeogitConfigFloating
+---@class NeojConfigFloating
 ---@field relative? string
 ---@field width? number
 ---@field height? number
@@ -123,36 +123,36 @@ end
 ---| "split_above" Like :top split
 ---| "auto" "vsplit" if window would have 80 cols, otherwise "split"
 
----@class NeogitCommitEditorConfigPopup Popup window options
+---@class NeojCommitEditorConfigPopup Popup window options
 ---@field kind WindowKind The type of window that should be opened
 ---@field show_staged_diff? boolean Display staged changes in a buffer when committing
 ---@field staged_diff_split_kind? StagedDiffSplitKind Whether to show staged changes in a vertical or horizontal split
 ---@field spell_check? boolean Enable/Disable spell checking
 
----@alias NeogitConfigSignsIcon { [1]: string, [2]: string }
+---@alias NeojConfigSignsIcon { [1]: string, [2]: string }
 
----@class NeogitConfigSigns
----@field hunk NeogitConfigSignsIcon The icons to use for open and closed hunks
----@field item NeogitConfigSignsIcon The icons to use for open and closed items
----@field section NeogitConfigSignsIcon The icons to use for open and closed sections
+---@class NeojConfigSigns
+---@field hunk NeojConfigSignsIcon The icons to use for open and closed hunks
+---@field item NeojConfigSignsIcon The icons to use for open and closed items
+---@field section NeojConfigSignsIcon The icons to use for open and closed sections
 
----@class NeogitConfigSection A section to show in the Neogit Status buffer, e.g. Staged/Unstaged/Untracked
+---@class NeojConfigSection A section to show in the Neoj Status buffer, e.g. Staged/Unstaged/Untracked
 ---@field folded boolean Whether or not this section should be open or closed by default
 ---@field hidden boolean Whether or not this section should be shown
 
----@class NeogitConfigSections
----@field untracked NeogitConfigSection|nil
----@field unstaged NeogitConfigSection|nil
----@field staged NeogitConfigSection|nil
----@field stashes NeogitConfigSection|nil
----@field unpulled_upstream NeogitConfigSection|nil
----@field unmerged_upstream NeogitConfigSection|nil
----@field unpulled_pushRemote NeogitConfigSection|nil
----@field unmerged_pushRemote NeogitConfigSection|nil
----@field recent NeogitConfigSection|nil
----@field rebase NeogitConfigSection|nil
----@field sequencer NeogitConfigSection|nil
----@field bisect NeogitConfigSection|nil
+---@class NeojConfigSections
+---@field untracked NeojConfigSection|nil
+---@field unstaged NeojConfigSection|nil
+---@field staged NeojConfigSection|nil
+---@field stashes NeojConfigSection|nil
+---@field unpulled_upstream NeojConfigSection|nil
+---@field unmerged_upstream NeojConfigSection|nil
+---@field unpulled_pushRemote NeojConfigSection|nil
+---@field unmerged_pushRemote NeojConfigSection|nil
+---@field recent NeojConfigSection|nil
+---@field rebase NeojConfigSection|nil
+---@field sequencer NeojConfigSection|nil
+---@field bisect NeojConfigSection|nil
 
 ---@class HighlightOptions
 ---@field italic?     boolean
@@ -182,11 +182,11 @@ end
 ---@field bg_purple?  string  Background purple
 ---@field md_purple?  string  Background _medium_ purple. Lighter than bg_purple. Used for hunk headers.
 
----@class NeogitFilewatcherConfig
+---@class NeojFilewatcherConfig
 ---@field enabled boolean
----@field filewatcher NeogitFilewatcherConfig|nil
+---@field filewatcher NeojFilewatcherConfig|nil
 
----@alias NeogitConfigMappingsFinder
+---@alias NeojConfigMappingsFinder
 ---| "Select"
 ---| "Close"
 ---| "Next"
@@ -201,7 +201,7 @@ end
 ---| "MouseClick"
 ---| false
 
----@alias NeogitConfigMappingsStatus
+---@alias NeojConfigMappingsStatus
 ---| "Close"
 ---| "MoveDown"
 ---| "MoveUp"
@@ -241,7 +241,7 @@ end
 ---| false
 ---| fun()
 
----@alias NeogitConfigMappingsPopup
+---@alias NeojConfigMappingsPopup
 ---| "HelpPopup"
 ---| "DiffPopup"
 ---| "PullPopup"
@@ -249,6 +249,9 @@ end
 ---| "MergePopup"
 ---| "PushPopup"
 ---| "CommitPopup"
+---| "DescribePopup"
+---| "BookmarkPopup"
+---| "SquashPopup"
 ---| "LogPopup"
 ---| "MarginPopup"
 ---| "RevertPopup"
@@ -264,7 +267,7 @@ end
 ---| "WorktreePopup"
 ---| false
 
----@alias NeogitConfigMappingsRebaseEditor
+---@alias NeojConfigMappingsRebaseEditor
 ---| "Pick"
 ---| "Reword"
 ---| "Edit"
@@ -284,7 +287,7 @@ end
 ---| false
 ---| fun()
 
----@alias NeogitConfigMappingsCommitEditor
+---@alias NeojConfigMappingsCommitEditor
 ---| "Close"
 ---| "Submit"
 ---| "Abort"
@@ -294,35 +297,35 @@ end
 ---| false
 ---| fun()
 
----@alias NeogitConfigMappingsCommitEditor_I
+---@alias NeojConfigMappingsCommitEditor_I
 ---| "Submit"
 ---| "Abort"
 ---| false
 ---| fun()
 
----@alias NeogitConfigMappingsRebaseEditor_I
+---@alias NeojConfigMappingsRebaseEditor_I
 ---| "Submit"
 ---| "Abort"
 ---| false
 ---| fun()
 ---
----@alias NeogitConfigMappingsRefsView
+---@alias NeojConfigMappingsRefsView
 ---| "DeleteBranch"
 ---| false
 ---| fun()
 
----@alias NeogitGraphStyle
+---@alias NeojGraphStyle
 ---| "ascii"
 ---| "unicode"
 ---| "kitty"
 ---
----@alias NeogitCommitOrder
+---@alias NeojCommitOrder
 ---| ""
 ---| "topo"
 ---| "author-date"
 ---| "date"
 
----@class NeogitConfigStatusOptions
+---@class NeojConfigStatusOptions
 ---@field recent_commit_count? integer The number of recent commits to display
 ---@field mode_padding? integer The amount of padding to add to the right of the mode column
 ---@field HEAD_padding? integer The amount of padding to add to the right of the HEAD label
@@ -330,75 +333,99 @@ end
 ---@field mode_text? { [string]: string } The text to display for each mode
 ---@field show_head_commit_hash? boolean Show the commit hash for HEADs in the status buffer
 
----@class NeogitConfigMappings Consult the config file or documentation for values
----@field finder? { [string]: NeogitConfigMappingsFinder } A dictionary that uses finder commands to set multiple keybinds
----@field status? { [string]: NeogitConfigMappingsStatus } A dictionary that uses status commands to set a single keybind
----@field popup? { [string]: NeogitConfigMappingsPopup } A dictionary that uses popup commands to set a single keybind
----@field rebase_editor? { [string]: NeogitConfigMappingsRebaseEditor } A dictionary that uses Rebase editor commands to set a single keybind
----@field rebase_editor_I? { [string]: NeogitConfigMappingsRebaseEditor_I } A dictionary that uses Rebase editor commands to set a single keybind
----@field commit_editor? { [string]: NeogitConfigMappingsCommitEditor } A dictionary that uses Commit editor commands to set a single keybind
----@field commit_editor_I? { [string]: NeogitConfigMappingsCommitEditor_I } A dictionary that uses Commit editor commands to set a single keybind
----@field refs_view? { [string]: NeogitConfigMappingsRefsView } A dictionary that uses Refs view editor commands to set a single keybind
+---@class NeojConfigMappings Consult the config file or documentation for values
+---@field finder? { [string]: NeojConfigMappingsFinder } A dictionary that uses finder commands to set multiple keybinds
+---@field status? { [string]: NeojConfigMappingsStatus } A dictionary that uses status commands to set a single keybind
+---@field popup? { [string]: NeojConfigMappingsPopup } A dictionary that uses popup commands to set a single keybind
+---@field rebase_editor? { [string]: NeojConfigMappingsRebaseEditor } A dictionary that uses Rebase editor commands to set a single keybind
+---@field rebase_editor_I? { [string]: NeojConfigMappingsRebaseEditor_I } A dictionary that uses Rebase editor commands to set a single keybind
+---@field commit_editor? { [string]: NeojConfigMappingsCommitEditor } A dictionary that uses Commit editor commands to set a single keybind
+---@field commit_editor_I? { [string]: NeojConfigMappingsCommitEditor_I } A dictionary that uses Commit editor commands to set a single keybind
+---@field refs_view? { [string]: NeojConfigMappingsRefsView } A dictionary that uses Refs view editor commands to set a single keybind
 
----@class NeogitConfigGitService
+---@class NeojConfigGitService
 ---@field pull_request? string
 ---@field commit? string
 ---@field tree? string
 
----@class NeogitConfig Neogit configuration settings
----@field filewatcher? NeogitFilewatcherConfig Values for filewatcher
----@field graph_style? NeogitGraphStyle Style for graph
+---@class NeojConfig Neoj configuration settings
+---@field jj_templates table for jj
+---@field filewatcher? NeojFilewatcherConfig Values for filewatcher
+---@field graph_style? NeojGraphStyle Style for graph
 ---@field git_executable? string Path to git executable (defaults to "git")
 ---@field commit_date_format? string Commit date format
 ---@field log_date_format? string Log date format
 ---@field disable_hint? boolean Remove the top hint in the Status buffer
 ---@field disable_context_highlighting? boolean Disable context highlights based on cursor position
----@field disable_signs? boolean Special signs to draw for sections etc. in Neogit
+---@field disable_signs? boolean Special signs to draw for sections etc. in Neoj
 ---@field prompt_force_push? boolean Offer to force push when branches diverge
----@field git_services? NeogitConfigGitService[] Templates to use when opening a pull request for a branch, or commit
+---@field git_services? NeojConfigGitService[] Templates to use when opening a pull request for a branch, or commit
 ---@field fetch_after_checkout? boolean Perform a fetch if the newly checked out branch has an upstream or pushRemote set
 ---@field telescope_sorter? function The sorter telescope will use
 ---@field process_spinner? boolean Hide/Show the process spinner
 ---@field disable_insert_on_commit? boolean|"auto" Disable automatically entering insert mode in commit dialogues
 ---@field use_per_project_settings? boolean Scope persisted settings on a per-project basis
----@field remember_settings? boolean Whether neogit should persist flags from popups, e.g. git push flags
+---@field remember_settings? boolean Whether neoj should persist flags from popups, e.g. git push flags
 ---@field sort_branches? string Value used for `--sort` for the `git branch` command
----@field commit_order? NeogitCommitOrder Value used for `--<commit_order>-order` for the `git log` command
+---@field commit_order? NeojCommitOrder Value used for `--<commit_order>-order` for the `git log` command
 ---@field initial_branch_name? string Default for new branch name prompts
----@field kind? WindowKind The default type of window neogit should open in
----@field floating? NeogitConfigFloating The floating window style
+---@field kind? WindowKind The default type of window neoj should open in
+---@field floating? NeojConfigFloating The floating window style
 ---@field disable_line_numbers? boolean Whether to disable line numbers
 ---@field disable_relative_line_numbers? boolean Whether to disable line numbers
 ---@field console_timeout? integer Time in milliseconds after a console is created for long running commands
 ---@field auto_show_console? boolean Automatically show the console if a command takes longer than console_timeout
 ---@field auto_show_console_on? string Specify "output" (show always; default) or "error" if `auto_show_console` enabled
 ---@field auto_close_console? boolean Automatically hide the console if the process exits with a 0 status
----@field status? NeogitConfigStatusOptions Status buffer options
----@field commit_editor? NeogitCommitEditorConfigPopup Commit editor options
----@field commit_select_view? NeogitConfigPopup Commit select view options
----@field stash? NeogitConfigPopup Commit select view options
----@field commit_view? NeogitCommitBufferConfig Commit buffer options
----@field log_view? NeogitConfigPopup Log view options
----@field rebase_editor? NeogitConfigPopup Rebase editor options
----@field reflog_view? NeogitConfigPopup Reflog view options
----@field refs_view? NeogitConfigPopup Refs view options
----@field merge_editor? NeogitConfigPopup Merge editor options
----@field preview_buffer? NeogitConfigPopup Preview options
----@field popup? NeogitConfigPopup Set the default way of opening popups
----@field signs? NeogitConfigSigns Signs used for toggled regions
+---@field status? NeojConfigStatusOptions Status buffer options
+---@field commit_editor? NeojCommitEditorConfigPopup Commit editor options
+---@field commit_select_view? NeojConfigPopup Commit select view options
+---@field stash? NeojConfigPopup Commit select view options
+---@field commit_view? NeojCommitBufferConfig Commit buffer options
+---@field log_view? NeojConfigPopup Log view options
+---@field rebase_editor? NeojConfigPopup Rebase editor options
+---@field reflog_view? NeojConfigPopup Reflog view options
+---@field refs_view? NeojConfigPopup Refs view options
+---@field merge_editor? NeojConfigPopup Merge editor options
+---@field preview_buffer? NeojConfigPopup Preview options
+---@field popup? NeojConfigPopup Set the default way of opening popups
+---@field signs? NeojConfigSigns Signs used for toggled regions
 ---@field integrations? { diffview: boolean, telescope: boolean, fzf_lua: boolean, mini_pick: boolean, snacks: boolean } Which integrations to enable
----@field sections? NeogitConfigSections
----@field ignored_settings? string[] Settings to never persist, format: "Filetype--cli-value", i.e. "NeogitCommitPopup--author"
----@field mappings? NeogitConfigMappings
+---@field sections? NeojConfigSections
+---@field ignored_settings? string[] Settings to never persist, format: "Filetype--cli-value", i.e. "NeojCommitPopup--author"
+---@field mappings? NeojConfigMappings
 ---@field notification_icon? string
 ---@field use_default_keymaps? boolean
 ---@field highlight? HighlightOptions
 ---@field builders? { [string]: fun(builder: PopupBuilder) }
 
----Returns the default Neogit configuration
----@return NeogitConfig
+---Returns the default Neoj configuration
+---@return NeojConfig
 function M.get_default_values()
   return {
+
+    jj_templates = {
+      -- Log format: change_id, commit_id, description, bookmarks
+      -- Uses \x1f (unit separator) as field delimiter
+      log = [[
+        change_id.short() ++ "\x1f"
+        ++ commit_id.short() ++ "\x1f"
+        ++ if(description, description.first_line(), "(no description)") ++ "\x1f"
+        ++ bookmarks.join(" ") ++ "\x1f"
+        ++ "\n"
+      ]],
+
+      -- Current change format
+      current = [[
+        change_id.short() ++ "\x1f"
+        ++ commit_id.short() ++ "\x1f"
+        ++ if(description, description, "(no description)")
+      ]],
+
+      -- Detailed view format
+      show = [[builtin:format_detailed]],
+    },
+
     use_default_keymaps = true,
     disable_hint = false,
     disable_context_highlighting = false,
@@ -658,25 +685,11 @@ function M.get_default_values()
       },
       popup = {
         ["?"] = "HelpPopup",
-        ["A"] = "CherryPickPopup",
-        ["d"] = "DiffPopup",
-        ["M"] = "RemotePopup",
-        ["P"] = "PushPopup",
-        ["X"] = "ResetPopup",
-        ["Z"] = "StashPopup",
-        ["i"] = "IgnorePopup",
-        ["t"] = "TagPopup",
-        ["b"] = "BranchPopup",
-        ["B"] = "BisectPopup",
-        ["w"] = "WorktreePopup",
-        ["c"] = "CommitPopup",
+        ["c"] = "DescribePopup",
+        ["k"] = "BookmarkPopup",
+        ["s"] = "SquashPopup",
+        ["p"] = "PushPopup",
         ["f"] = "FetchPopup",
-        ["l"] = "LogPopup",
-        ["L"] = "MarginPopup",
-        ["m"] = "MergePopup",
-        ["p"] = "PullPopup",
-        ["r"] = "RebasePopup",
-        ["v"] = "RevertPopup",
       },
       status = {
         ["j"] = "MoveDown",
@@ -1339,11 +1352,11 @@ function M.setup(opts)
   if vim.tbl_count(config_errs) == 0 then
     return
   end
-  local header = "====Neogit Configuration Errors===="
+  local header = "====Neoj Configuration Errors===="
   local header_message = {
-    "Neogit has NOT been setup!",
-    "You have a misconfiguration in your Neogit setup!",
-    'Validate that your configuration passed to `require("neogit").setup()` is valid!',
+    "Neoj has NOT been setup!",
+    "You have a misconfiguration in your Neoj setup!",
+    'Validate that your configuration passed to `require("neoj").setup()` is valid!',
   }
   local header_sep = ""
   for _ = 0, string.len(header), 1 do

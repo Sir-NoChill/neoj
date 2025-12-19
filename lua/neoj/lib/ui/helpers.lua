@@ -6,7 +6,7 @@ function M.close_topmost(closable)
   return function()
     local commit_view = require("neoj.buffers.commit_view")
     local popup = require("neoj.lib.popup")
-    local history = require("neoj.buffers.git_command_history")
+    local history = require("neoj.buffers.command_history")
 
     if popup.is_open() then
       popup.instance:close()

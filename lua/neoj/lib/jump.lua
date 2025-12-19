@@ -1,4 +1,4 @@
-local git = require("neoj.lib.git")
+local jj_repo = require("neoj.lib.jj.repository")
 local notification = require("neoj.lib.notification")
 
 local api = vim.api
@@ -91,7 +91,7 @@ local function window_belongs_to_user(win)
   end
 
   local filetype = api.nvim_get_option_value("filetype", { buf = buf }) or ""
-  return not vim.startswith(filetype, "Neogit")
+  return not vim.startswith(filetype, "Neoj")
 end
 
 ---@return table Ordered list of tabs to check for user windows
@@ -122,7 +122,7 @@ local function ordered_tabpages()
   return order
 end
 
----@return integer? A window handle that doesn't belong to Neogit
+---@return integer? A window handle that doesn't belong to Neoj
 local function find_user_window()
   for _, tab in ipairs(ordered_tabpages()) do
     for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
@@ -152,7 +152,9 @@ end
 ---@param path string
 ---@param cursor integer[]
 function M.goto_file_at(path, cursor)
-  local absolute_path = vim.fs.joinpath(git.repo.worktree_root, path)
+  local repo = jj_repo.instance()
+  local root = repo and repo.workspace_root or vim.uv.cwd()
+  local absolute_path = vim.fs.joinpath(root, path)
 
   local path_exists = require("plenary.path"):new(path):exists()
   if not path_exists then
@@ -221,8 +223,9 @@ end
 ---@param cursor integer[]
 ---@param reopen_cb fun()
 function M.goto_file_in_commit_at(target_commit, path, cursor, reopen_cb)
-  local file_contents =
-    git.cli.show.file(path, target_commit).call { hidden = true, trim = false, ignore_error = true }
+  -- Use jj cat to show file at specific revision
+  local jj_cli = require("neoj.lib.jj").cli
+  local file_contents = jj_cli.show.revision(target_commit).call({ hidden = true, trim = false, await = true })
   if not file_contents or file_contents.code ~= 0 then
     notification.error(("Unable to read %s at %s"):format(path, target_commit))
     return
@@ -233,7 +236,7 @@ function M.goto_file_in_commit_at(target_commit, path, cursor, reopen_cb)
     lines = { "" }
   end
 
-  local bufname = ("neogit://%s/%s"):format(target_commit, path)
+  local bufname = ("neoj://%s/%s"):format(target_commit, path)
   local filetype = vim.filetype.match { filename = path }
   open_lines_in_virtual_file_in_tab(bufname, filetype, cursor, lines, reopen_cb)
 end

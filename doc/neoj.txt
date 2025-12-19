@@ -1,0 +1,256 @@
+*neoj.txt* A Jujutsu (jj) interface for Neovim, inspired by Magit
+
+*neoj*
+
+Homepage: <https://github.com/your-user/neoj>
+License: MIT license
+
+==============================================================================
+CONTENTS                                                       *neoj-contents*
+
+    1. Intro ............................................. |neoj-intro|
+    2. Requirements ...................................... |neoj-requirements|
+    3. Setup ............................................. |neoj-setup|
+    4. Commands .......................................... |neoj-commands|
+    5. Status Buffer ..................................... |neoj-status|
+    6. Keymaps ........................................... |neoj-keymaps|
+    7. Popups ............................................ |neoj-popups|
+    8. Events ............................................ |neoj-events|
+    9. Highlights ......................................... |neoj-highlights|
+   10. JJ Concepts ....................................... |neoj-concepts|
+
+==============================================================================
+1. INTRO                                                          *neoj-intro*
+
+Neoj is a Jujutsu (jj) interface for Neovim, forked from Neogit (a
+Magit-inspired git interface). It provides an interactive UI for jj
+operations built entirely in Lua.
+
+Jujutsu is a modern version control system that uses git as a storage
+backend but offers a simpler mental model:
+
+  - No staging area — the working copy IS the commit
+  - Immutable changes — every change gets a persistent ID
+  - Bookmarks instead of branches — refs that don't auto-advance
+  - Automatic conflict tracking — conflicts are first-class citizens
+
+==============================================================================
+2. REQUIREMENTS                                            *neoj-requirements*
+
+  - Neovim 0.10+
+  - Jujutsu (jj) installed and on PATH
+  - plenary.nvim (required)
+  - diffview.nvim (optional, for diff integration)
+  - A picker (optional): telescope, fzf-lua, mini.pick, or snacks
+
+==============================================================================
+3. SETUP                                                          *neoj-setup*
+
+Basic setup with lazy.nvim: >lua
+
+    {
+      "your-user/neoj",
+      dependencies = { "nvim-lua/plenary.nvim" },
+      cmd = "Neoj",
+      config = function()
+        require("neoj").setup()
+      end,
+    }
+<
+
+Configuration options: >lua
+
+    require("neoj").setup({
+      -- Path to jj executable (default: "jj")
+      jj_executable = "jj",
+
+      -- JJ template strings for parsing output
+      jj_templates = {
+        log = [[...]],     -- Template for log entries
+        current = [[...]],  -- Template for current change
+        show = [[builtin:format_detailed]],
+      },
+
+      -- Window kind for the status buffer
+      kind = "tab",  -- "tab", "split", "vsplit", "floating"
+    })
+<
+
+==============================================================================
+4. COMMANDS                                                    *neoj-commands*
+
+                                                                       *:Neoj*
+:Neoj                   Open the status buffer in a new tab.
+
+:Neoj kind={kind}       Open with a specific window kind.
+                        Values: tab, split, vsplit, floating, replace
+
+:Neoj cwd={path}        Open for a specific directory.
+
+                                                             *:NeojResetState*
+:NeojResetState         Reset saved persistent settings (fold states, etc).
+
+                                                             *:NeojLogCurrent*
+:NeojLogCurrent         Show jj log for the current file.
+
+                                                               *:NeojCommit*
+:NeojCommit             Show commit view for a specific change.
+
+==============================================================================
+5. STATUS BUFFER                                                *neoj-status*
+
+The status buffer is the main interface. It shows:
+
+  Current: abc12345 qpvuntsm Implement feature
+
+  Bookmarks
+  * main qpvuntsm -> @git
+    feature xyz12345
+
+  Working copy changes (3)
+    Modified  src/main.lua
+    Added     src/new.lua
+    Deleted   old.lua
+
+  Recent changes
+  @ qpvuntsm abc1234 Implement feature (main)
+    rlvkpnrz f2c4a11 Add login form
+    xyz12345 abc1234 Initial commit
+
+Sections:
+  - Current change: Shows the @ change with IDs and description
+  - Bookmarks: JJ bookmarks pointing near the current change
+  - Working copy changes: Modified/added/deleted files (no staging!)
+  - Untracked files: Files not tracked by jj (rare)
+  - Recent changes: Ancestor chain of the current change
+
+Each file can be expanded (toggled) to show its diff inline.
+
+==============================================================================
+6. KEYMAPS                                                     *neoj-keymaps*
+
+Status buffer keymaps:
+
+Navigation ~
+  j/k           Move down/up
+  <Tab>         Toggle fold (expand/collapse file or section)
+  <Enter>       Open file under cursor / expand
+  q             Close status buffer
+  r             Refresh buffer
+  1-4           Set fold depth
+
+File operations ~
+  x             Discard changes to file (with confirmation)
+  y             Yank item under cursor (change ID or filename)
+
+Popups ~
+  c             Describe popup (set change description)
+  k             Bookmark popup (create/delete/move/rename)
+  s             Squash popup (fold into parent)
+  p             Push popup (jj git push)
+  f             Fetch popup (jj git fetch)
+  ?             Help popup (show all keymaps)
+
+JJ operations ~
+  The describe popup (c) provides:
+    d           Describe current change
+    D           Describe and create new change
+    n           Create new empty change
+    N           Create new change with message
+
+==============================================================================
+7. POPUPS                                                      *neoj-popups*
+
+Popups are interactive menus for configuring and executing jj commands.
+
+                                                       *neoj-describe-popup*
+Describe Popup ~
+  Opened with `c` from the status buffer.
+  Options: -m (message), -r (revision)
+  Actions: d (describe), D (describe and new), n (new), N (new with message)
+
+                                                       *neoj-bookmark-popup*
+Bookmark Popup ~
+  Opened with `k` from the status buffer.
+  Options: -r (revision)
+  Actions: c (create), d (delete), m (move), r (rename)
+
+                                                        *neoj-squash-popup*
+Squash Popup ~
+  Opened with `s` from the status buffer.
+  Options: -r (revision), -m (message)
+  Actions: s (squash into parent), S (squash with message)
+
+                                                          *neoj-push-popup*
+Push Popup ~
+  Opened with `p` from the status buffer.
+  Switches: -a (all), -d (deleted), -n (dry-run)
+  Options: -b (bookmark), -R (remote)
+  Actions: p (push), b (push bookmark)
+
+                                                         *neoj-fetch-popup*
+Fetch Popup ~
+  Opened with `f` from the status buffer.
+  Switches: -a (all-remotes)
+  Options: -R (remote), -b (branch)
+  Actions: f (fetch)
+
+==============================================================================
+8. EVENTS                                                      *neoj-events*
+
+Neoj emits autocommand events for major operations:
+
+  NeojReset              After a reset operation
+  StatusRefreshed        After the status buffer refreshes
+
+==============================================================================
+9. HIGHLIGHTS                                              *neoj-highlights*
+
+Neoj defines highlight groups with the `Neoj` prefix. Key groups:
+
+  NeojStatusHEAD           Current change header
+  NeojObjectId             Commit/change ID hashes
+  NeojBranch               Bookmark names
+  NeojRemote               Remote bookmark names
+  NeojSectionHeader        Section titles
+  NeojSectionHeaderCount   Item counts in sections
+  NeojSubtleText           Dimmed/secondary text
+  NeojDiffAdd              Added lines in diffs
+  NeojDiffDelete           Deleted lines in diffs
+  NeojChangeM*             Modified file indicators
+  NeojChangeA*             Added file indicators
+  NeojChangeD*             Deleted file indicators
+
+==============================================================================
+10. JJ CONCEPTS                                              *neoj-concepts*
+
+Key differences from git that affect the plugin:
+
+No staging area ~
+  In jj, the working copy IS the commit. There is no `git add` step.
+  All file changes are automatically part of the current change.
+  The status buffer shows a single "Working copy changes" section
+  instead of separate staged/unstaged sections.
+
+Change IDs vs Commit IDs ~
+  JJ changes have two identifiers:
+  - Change ID (e.g., "qpvuntsm"): Persistent across rewrites
+  - Commit ID (e.g., "0568c538"): Git-compatible hash, changes on rewrite
+  Use change IDs to refer to changes — they survive rebases.
+
+Bookmarks (not branches) ~
+  JJ bookmarks don't auto-advance when you create new changes.
+  You must explicitly move them with `jj bookmark move`.
+  This makes them more predictable but requires explicit management.
+
+Describe (not commit) ~
+  In jj, you "describe" a change rather than "commit" it.
+  `jj describe -m "message"` sets the description.
+  `jj new` creates a new empty change (the previous one is now "done").
+
+Remote operations ~
+  JJ uses git as a backend, so push/fetch go through git:
+  `jj git push` and `jj git fetch`.
+
+==============================================================================
+ vim:tw=78:ts=8:ft=help:norl:

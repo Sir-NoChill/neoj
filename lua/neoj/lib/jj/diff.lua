@@ -6,7 +6,7 @@ local logger = require("neoj.logger")
 local insert = table.insert
 local sha256 = vim.fn.sha256
 
----@class NeogitJJDiff
+---@class NeojJJDiff
 ---@field parse fun(raw_diff: string[], raw_stats: string[]): Diff
 ---@field build fun(section: string, file: StatusItem)
 ---
@@ -38,131 +38,253 @@ local sha256 = vim.fn.sha256
 
 local M = {}
 
--- TODO: Implement parse_diff_stats
--- JJ uses same unified diff format as git, so this should be identical
--- Reference: git/diff.lua:52-77
---
 ---@param raw string|string[]
 ---@return DiffStats
 local function parse_diff_stats(raw)
-  -- TODO: Copy implementation from git/diff.lua:52-77
-  -- This parses lines like "1 file changed, 5 insertions(+), 2 deletions(-)"
-  -- Should work identically for jj diff output
+  if type(raw) == "string" then
+    raw = vim.split(raw, ", ")
+  end
+  local stats = {
+    additions = 0,
+    deletions = 0,
+  }
 
-  error("TODO: Implement parse_diff_stats")
+  for _, part in ipairs(raw) do
+    part = util.trim(part)
+    local additions = part:match("(%d+) insertion.*")
+    local deletions = part:match("(%d+) deletion.*")
+
+    if additions then
+      stats.additions = tonumber(additions)
+    end
+
+    if deletions then
+      stats.deletions = tonumber(deletions)
+    end
+  end
+
+  return stats
 end
 
--- TODO: Implement build_diff_header
--- Reference: git/diff.lua:79-96
---
--- IMPLEMENTATION NOTES:
--- JJ produces identical unified diff headers to git:
---   diff --git a/file.lua b/file.lua
---   index abc123..def456 100644
---   --- a/file.lua
---   +++ b/file.lua
---
 ---@param output string[]
 ---@return string[], number
 local function build_diff_header(output)
-  -- TODO: Copy implementation from git/diff.lua:81-96
-  -- Extract header lines before first @@ hunk marker
+  local header = {}
+  local start_idx = 1
 
-  error("TODO: Implement build_diff_header")
+  for i = start_idx, #output do
+    local line = output[i]
+    if line:match("^@@@*.*@@@*") then
+      start_idx = i
+      break
+    end
+
+    insert(header, line)
+  end
+
+  return header, start_idx
 end
 
--- TODO: Implement parse_diff_info
--- Reference: git/diff.lua:98-115
---
 ---@param header string[]
 ---@param kind string
 ---@return string
-local function parse_diff_info(header, kind)
-  -- TODO: Copy implementation from git/diff.lua:98-115
-  -- Extract file path from diff header
-
-  error("TODO: Implement parse_diff_info")
+local function build_file(header, kind)
+  if kind == "modified" then
+    return header[3]:match("%-%-%- ./(.*)")
+  elseif kind == "renamed" then
+    return ("%s -> %s"):format(header[3]:match("rename from (.*)"), header[4]:match("rename to (.*)"))
+  elseif kind == "new file" then
+    return header[5]:match("%+%+%+ b/(.*)")
+  elseif kind == "deleted file" then
+    return header[4]:match("%-%-%- a/(.*)")
+  else
+    return ""
+  end
 end
 
--- TODO: Implement build_hunks
--- Reference: git/diff.lua:117-200
---
--- IMPLEMENTATION NOTES:
--- JJ uses standard unified diff format:
---   @@ -10,5 +10,6 @@ context
---   Same parsing as git
---
----@param lines string[]
----@param stats DiffStats
+---@param header string[]
+---@return string, string[]
+local function build_kind(header)
+  local kind = ""
+  local info = {}
+  local header_count = #header
+
+  if header_count >= 4 and header[2]:match("^similarity index") then
+    kind = "renamed"
+    info = { header[3], header[4] }
+  elseif header_count == 4 then
+    kind = "modified"
+  elseif header_count == 5 then
+    kind = header[2]:match("(.*) mode %d+") or header[3]:match("(.*) mode %d+")
+  else
+    logger.debug(vim.inspect(header))
+  end
+
+  return kind, info
+end
+
+---@param output string[]
 ---@param start_idx number
----@return Hunk[]
-local function build_hunks(lines, stats, start_idx)
-  -- TODO: Copy implementation from git/diff.lua:117-200
-  -- Parse @@ markers and build hunk structures
-  -- Each hunk has: from/len, disk from/len, diff range, hash, lines
+---@return string[]
+local function build_lines(output, start_idx)
+  local lines = {}
 
-  error("TODO: Implement build_hunks")
+  if start_idx == 1 then
+    lines = output
+  else
+    for i = start_idx, #output do
+      insert(lines, output[i])
+    end
+  end
+
+  return lines
 end
 
--- TODO: Implement M.parse
--- Main diff parsing function
--- Reference: git/diff.lua:202-264
---
--- IMPLEMENTATION NOTES:
--- 1. Parse diff headers (same as git)
--- 2. Build hunks from @@ markers (same as git)
--- 3. Return Diff structure
---
--- JJ DIFF FORMAT (identical to git):
---   diff --git a/file.lua b/file.lua
---   index abc123..def456 100644
---   --- a/file.lua
---   +++ b/file.lua
---   @@ -1,3 +1,4 @@
---    local M = {}
---   +local new_line = true
---    return M
---
+---@param content string[]
+---@return string
+local function hunk_hash(content)
+  return sha256(table.concat(content, "\n"))
+end
+
+---@param lines string[]
+---@return Hunk[]
+local function build_hunks(lines)
+  local hunks = {}
+  local hunk = nil
+  local hunk_content = {}
+
+  for i = 1, #lines do
+    local line = lines[i]
+    if not line:match("^%+%+%+") then
+      local index_from, index_len, disk_from, disk_len
+
+      if line:match("^@@@") then
+        index_from, index_len, disk_from, disk_len = line:match("@@@* %-(%d+),?(%d*) .* %+(%d+),?(%d*) @@@*")
+      else
+        index_from, index_len, disk_from, disk_len = line:match("@@ %-(%d+),?(%d*) %+(%d+),?(%d*) @@")
+      end
+
+      if index_from then
+        if hunk ~= nil then
+          hunk.hash = hunk_hash(hunk_content)
+          hunk_content = {}
+          insert(hunks, hunk)
+        end
+
+        hunk = {
+          index_from = tonumber(index_from),
+          index_len = tonumber(index_len) or 1,
+          disk_from = tonumber(disk_from),
+          disk_len = tonumber(disk_len) or 1,
+          line = line,
+          diff_from = i,
+          diff_to = i,
+        }
+      else
+        insert(hunk_content, line)
+
+        if hunk then
+          hunk.diff_to = hunk.diff_to + 1
+        end
+      end
+    end
+  end
+
+  if hunk then
+    hunk.hash = hunk_hash(hunk_content)
+    insert(hunks, hunk)
+  end
+
+  for _, h in ipairs(hunks) do
+    h.lines = {}
+    for i = h.diff_from + 1, h.diff_to do
+      insert(h.lines, lines[i])
+    end
+
+    h.length = h.diff_to - h.diff_from
+  end
+
+  return hunks
+end
+
 ---@param raw_diff string[]
 ---@param raw_stats string[]
 ---@return Diff
-function M.parse(raw_diff, raw_stats)
-  -- TODO: Implement diff parsing
-  -- Can largely copy from git/diff.lua:202-264
-  -- Format is identical between jj and git
+local function parse_diff(raw_diff, raw_stats)
+  local header, start_idx = build_diff_header(raw_diff)
+  local lines = build_lines(raw_diff, start_idx)
+  local hunks = build_hunks(lines)
+  local kind, info = build_kind(header)
+  local file = build_file(header, kind)
+  local stats = parse_diff_stats(raw_stats or {})
 
-  error("TODO: Implement M.parse")
+  util.map(hunks, function(hunk)
+    hunk.file = file
+    return hunk
+  end)
+
+  return { ---@type Diff
+    kind = kind,
+    lines = lines,
+    file = file,
+    info = info,
+    stats = stats,
+    hunks = hunks,
+  }
 end
 
--- TODO: Implement M.build
--- Builds diff for a StatusItem
--- Reference: git/diff.lua:266-320
---
--- IMPLEMENTATION NOTES:
--- 1. For "working_copy" section:
---    - Call jj.cli.diff.revision("@").files(item.name).call()
--- 2. For "untracked" section:
---    - Show full file as additions (jj diff won't show untracked)
---    - Or call jj.cli.diff.from("none").to("@").files(item.name)
--- 3. Parse output with M.parse()
--- 4. Attach to item.diff
---
----@param section string Section name ("working_copy" or "untracked")
----@param item StatusItem Item to build diff for
-function M.build(section, item)
-  -- TODO: Implement diff building
-  -- Key difference from git:
-  -- - No --cached flag (no staging area)
-  -- - Use: jj diff -r @ -- <file>
-  -- - For untracked: jj diff --from root() --to @ -- <file>
-  --
-  -- Steps:
-  -- 1. Determine revision based on section
-  -- 2. Call jj.cli.diff with appropriate flags
-  -- 3. Parse result with M.parse()
-  -- 4. Set item.diff = parsed_diff
+---Lazy-load diff via metatable __index
+local function build_metatable(f, raw_output_fn)
+  setmetatable(f, {
+    __index = function(self, method)
+      if method == "diff" then
+        self.diff = a.util.block_on(function()
+          logger.debug("[JJ DIFF] Loading diff for: " .. f.name)
+          return parse_diff(unpack(raw_output_fn()))
+        end)
 
-  error("TODO: Implement M.build")
+        return self.diff
+      end
+    end,
+  })
 end
 
-return M
+---@param name string
+---@return fun(): table
+local function raw_working_copy(name)
+  return function()
+    local diff = jj.cli.diff.git.revision("@").files(name).call({ hidden = true, await = true }).stdout
+    local stats = {}
+
+    return { diff, stats }
+  end
+end
+
+---@param name string
+---@return fun(): table
+local function raw_new_file(name)
+  return function()
+    -- For new/added files, jj diff --git already shows them as new file diffs
+    local diff = jj.cli.diff.git.revision("@").files(name).call({ hidden = true, await = true }).stdout
+    local stats = {}
+
+    return { diff, stats }
+  end
+end
+
+---@param section string
+---@param file StatusItem
+local function build(section, file)
+  if section == "working_copy" then
+    build_metatable(file, raw_working_copy(file.name))
+  elseif section == "untracked" then
+    -- JJ auto-tracks new files, so they show up in working_copy as "A".
+    -- If something truly ends up here, treat it like a new file.
+    build_metatable(file, raw_new_file(file.name))
+  end
+end
+
+return { ---@type NeojJJDiff
+  parse = parse_diff,
+  build = build,
+}

@@ -1,15 +1,15 @@
----@class NeogitJJLib
----@field repo      NeogitRepo
----@field bookmark  NeogitJJBookmark
----@field cli       NeogitJJCLI
----@field config    NeogitJJConfig
----@field diff      NeogitJJDiff
----@field log       NeogitJJLog
----@field status    NeogitJJStatus
----@field restore   NeogitJJRestore
----@field squash    NeogitJJSquash
----@field rebase    NeogitJJRebase
----@field undo      NeogitJJUndo
+---@class NeojJJLib
+---@field repo      NeojRepo
+---@field bookmark  NeojJJBookmark
+---@field cli       NeojJJCLI
+---@field config    NeojJJConfig
+---@field diff      NeojJJDiff
+---@field log       NeojJJLog
+---@field status    NeojJJStatus
+---@field restore   NeojJJRestore
+---@field squash    NeojJJSquash
+---@field rebase    NeojJJRebase
+---@field undo      NeojJJUndo
 local JJ = {}
 
 -- Lazy-load JJ modules using metatable

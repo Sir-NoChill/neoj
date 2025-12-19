@@ -1,4 +1,4 @@
-local neogit = require("neoj")
+local neoj = require("neoj")
 local a = require("plenary.async")
 local M = {}
 local util = require("tests.util.util")
@@ -182,7 +182,7 @@ end
 ---@param file string|nil Specific file to diff
 ---@return string[] Diff output lines
 function M.get_jj_diff(file)
-  local cmd = { "jj", "diff" }
+  local cmd = { "jj", "diff", "--git" }
   if file then
     table.insert(cmd, "--")
     table.insert(cmd, file)

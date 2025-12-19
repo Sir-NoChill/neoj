@@ -5,7 +5,6 @@ local api = vim.api
 function M.setup()
   local a = require("plenary.async")
   local status_buffer = require("neoj.buffers.status")
-  local git = require("neoj.lib.git")
   local group = require("neoj").autocmd_group
 
   api.nvim_create_autocmd({ "ColorScheme" }, {
@@ -24,13 +23,17 @@ function M.setup()
       if
         not autocmd_disabled
         and status_buffer.is_open()
-        and not api.nvim_get_option_value("filetype", { buf = o.buf }):match("^Neogit")
+        and not api.nvim_get_option_value("filetype", { buf = o.buf }):match("^Neoj")
       then
-        local path = git.files.relpath_from_repository(o.file)
-        if path then
-          status_buffer
-            .instance()
-            :dispatch_refresh({ update_diffs = { "*:" .. path } }, string.format("%s:%s", o.event, path))
+        -- Get relative path from workspace root
+        local repo = require("neoj.lib.jj.repository").instance()
+        if repo and o.file then
+          local path = vim.fn.fnamemodify(o.file, ":.")
+          if path then
+            status_buffer
+              .instance()
+              :dispatch_refresh({ update_diffs = { "*:" .. path } }, string.format("%s:%s", o.event, path))
+          end
         end
       end
     end),

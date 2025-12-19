@@ -1,12 +1,26 @@
+--[[
+Persistent User Settings Management
+
+This module handles persistent user preferences across Neoj sessions,
+such as section fold states, window positions, etc.
+
+IMPORTANT: This is NOT for repository state!
+- Repository state: lua/neoj/lib/jj/repository.lua (NeojRepoState)
+- User settings: This file (NeojState)
+
+Settings are stored in:
+  ~/.local/state/nvim/neoj/state (or per-project if configured)
+]]
+
 local logger = require("neoj.logger")
 local config = require("neoj.config")
 local Path = require("plenary.path")
 
----@class NeogitState
----@field loaded boolean
----@field _enabled boolean
----@field state table
----@field path Path
+---@class NeojState Persistent user settings (NOT repository state)
+---@field loaded boolean Whether state module has been initialized
+---@field _enabled boolean Whether persistent settings are enabled
+---@field state table Key-value store of user preferences
+---@field path Path File path where settings are stored
 local M = {}
 
 M.loaded = false
@@ -17,7 +31,7 @@ end
 
 ---@return Path
 function M.filepath(config)
-  local state_path = Path:new(vim.fn.stdpath("state")):joinpath("neogit")
+  local state_path = Path:new(vim.fn.stdpath("state")):joinpath("neoj")
   local filename = "state"
 
   if config.use_per_project_settings then
@@ -27,8 +41,8 @@ function M.filepath(config)
   return state_path:joinpath(filename)
 end
 
----Initializes state
----@param config NeogitConfig
+---Initializes persistent user settings
+---@param config NeojConfig Configuration object
 function M.setup(config)
   if M.loaded then
     return

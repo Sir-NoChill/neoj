@@ -27,16 +27,16 @@ api.nvim_create_user_command("NeojLogCurrent", function(args)
   end
 end, {
   nargs = "?",
-  desc = "Open git log (current) for specified file, or current file if unspecified. Optionally accepts a range.",
+  desc = "Open jj log (current) for specified file, or current file if unspecified. Optionally accepts a range.",
   range = "%",
   complete = "file",
 })
 
 api.nvim_create_user_command("NeojCommit", function(args)
-  local commit = args.fargs[1] or "HEAD"
+  local commit = args.fargs[1] or "@"
   local CommitViewBuffer = require("neoj.buffers.commit_view")
   CommitViewBuffer.new(commit):open()
 end, {
   nargs = "?",
-  desc = "Open git commit view for specified commit, or HEAD",
+  desc = "Open jj commit view for specified change, or the current change if unspecified.",
 })

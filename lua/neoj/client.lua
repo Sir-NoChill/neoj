@@ -8,14 +8,14 @@ local fmt = string.format
 local M = {}
 
 function M.get_nvim_remote_editor(show_diff)
-  local neogit_path = debug.getinfo(1, "S").source:sub(2, -#"lua/neoj/client.lua" - 2)
+  local neoj_path = debug.getinfo(1, "S").source:sub(2, -#"lua/neoj/client.lua" - 2)
   local nvim_path = fn.shellescape(vim.v.progpath)
 
-  logger.debug("[CLIENT] Neogit path: " .. neogit_path)
+  logger.debug("[CLIENT] Neoj path: " .. neoj_path)
   logger.debug("[CLIENT] Neovim path: " .. nvim_path)
-  local runtimepath_cmd = fn.shellescape(fmt("set runtimepath^=%s", fn.fnameescape(tostring(neogit_path))))
+  local runtimepath_cmd = fn.shellescape(fmt("set runtimepath^=%s", fn.fnameescape(tostring(neoj_path))))
   local lua_cmd =
-    fn.shellescape("lua require('neogit.client').client({ show_diff = " .. tostring(show_diff) .. " })")
+    fn.shellescape("lua require('neoj.client').client({ show_diff = " .. tostring(show_diff) .. " })")
 
   local shell_cmd = {
     nvim_path,

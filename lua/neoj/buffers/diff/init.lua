@@ -1,6 +1,5 @@
 local Buffer = require("neoj.lib.buffer")
 local ui = require("neoj.buffers.diff.ui")
-local git = require("neoj.lib.git")
 local config = require("neoj.config")
 
 local api = vim.api
@@ -12,28 +11,38 @@ local api = vim.api
 ---@field stats table
 ---@field diffs table
 ---@field header string
----@see Buffer
----@see Ui
 local M = {}
 M.__index = M
 
 ---@param header string
+---@param diffs? Diff[] Optional pre-built diffs
 ---@return DiffBuffer
-function M:new(header)
+function M:new(header, diffs)
+  local repo = require("neoj.lib.jj.repository").instance()
+  local working_diffs = diffs or {}
+
+  -- If no diffs provided, get them from working copy items
+  if #working_diffs == 0 and repo then
+    working_diffs = vim.tbl_map(function(item)
+      return item.diff
+    end, repo.working_copy.items or {})
+    -- Filter out nil diffs (items without loaded diffs)
+    working_diffs = vim.tbl_filter(function(d)
+      return d ~= nil
+    end, working_diffs)
+  end
+
   local instance = {
     buffer = nil,
     header = header,
-    stats = git.diff.staged_stats(),
-    diffs = vim.tbl_map(function(item)
-      return item.diff
-    end, git.repo.state.staged.items),
+    stats = { summary = "", files = {} },
+    diffs = working_diffs,
   }
 
   setmetatable(instance, self)
   return instance
 end
 
---- Closes the DiffBuffer
 function M:close()
   if self.buffer then
     self.buffer:close()
@@ -41,25 +50,19 @@ function M:close()
   end
 end
 
----Opens the DiffBuffer
----If already open will close the buffer
 ---@return DiffBuffer
 function M:open()
-  if vim.tbl_isempty(self.stats.files) then
-    return self
-  end
-
   local status_maps = config.get_reversed_status_maps()
 
   self.buffer = Buffer.create {
-    name = "NeogitDiffView",
-    filetype = "NeogitDiffView",
+    name = "NeojDiffView",
+    filetype = "NeojDiffView",
     status_column = not config.values.disable_signs and "" or nil,
     kind = config.values.commit_editor.staged_diff_split_kind,
     context_highlight = not config.values.disable_context_highlighting,
     mappings = {
       n = {
-        ["{"] = function() -- Goto Previous
+        ["{"] = function()
           local function previous_hunk_header(self, line)
             local c = self.buffer.ui:get_component_on_line(line, function(c)
               return c.options.tag == "Diff" or c.options.tag == "Hunk"
@@ -81,7 +84,7 @@ function M:open()
             vim.cmd("normal! zt")
           end
         end,
-        ["}"] = function() -- Goto next
+        ["}"] = function()
           local c = self.buffer.ui:get_component_under_cursor(function(c)
             return c.options.tag == "Diff" or c.options.tag == "Hunk"
           end)

@@ -14,12 +14,12 @@ local map = util.map
 function M.OverviewFile(file_padding)
   return function(file)
     return row.tag("OverviewFile") {
-      text.highlight("NeogitFilePath")(util.pad_right(file.path, file_padding)),
+      text.highlight("NeojFilePath")(util.pad_right(file.path, file_padding)),
       text("  | "),
       text.highlight("Number")(util.pad_left(file.changes or "0", 5)),
       text("  "),
-      text.highlight("NeogitDiffAdditions")(file.insertions),
-      text.highlight("NeogitDiffDeletions")(file.deletions),
+      text.highlight("NeojDiffAdditions")(file.insertions),
+      text.highlight("NeojDiffDeletions")(file.deletions),
     }
   end
 end
@@ -30,7 +30,7 @@ function M.DiffView(header, stats, diffs)
   end))
 
   return {
-    text.highlight("NeogitFloatHeaderHighlight")(header),
+    text.highlight("NeojFloatHeaderHighlight")(header),
     text(stats.summary),
     col(map(stats.files, M.OverviewFile(file_padding)), { tag = "OverviewFileList" }),
     EmptyLine(),

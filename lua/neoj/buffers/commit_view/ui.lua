@@ -12,38 +12,48 @@ local map = util.map
 
 function M.OverviewFile(file)
   return row.tag("OverviewFile") {
-    text.highlight("NeogitFilePath")(file.path),
+    text.highlight("NeojFilePath")(file.path),
     text("  | "),
     text.highlight("Number")(util.pad_left(file.changes, 5)),
     text("  "),
-    text.highlight("NeogitDiffAdditions")(file.insertions),
-    text.highlight("NeogitDiffDeletions")(file.deletions),
+    text.highlight("NeojDiffAdditions")(file.insertions),
+    text.highlight("NeojDiffDeletions")(file.deletions),
   }
 end
 
 local function commit_header_arg(info)
   if info.oid ~= info.commit_arg then
-    return row { text(info.commit_arg .. " "), text.highlight("NeogitObjectId")(info.oid) }
+    return row { text(info.commit_arg .. " "), text.highlight("NeojObjectId")(info.oid) }
   else
     return row {}
   end
 end
 
 function M.CommitHeader(info)
-  return col {
-    text.line_hl("NeogitCommitViewHeader")("Commit " .. info.commit_arg),
-    commit_header_arg(info),
+  local header = {
     row {
-      text.highlight("NeogitSubtleText")("Author:     "),
-      text((info.author_name or "") .. " <" .. (info.author_email or "") .. ">"),
+      text.highlight("NeojSubtleText")("Commit ID: "),
+      text.highlight("NeojObjectId")(info.oid or ""),
     },
-    row { text.highlight("NeogitSubtleText")("AuthorDate: "), text(info.author_date) },
-    row {
-      text.highlight("NeogitSubtleText")("Committer:  "),
-      text((info.committer_name or "") .. " <" .. (info.committer_email or "") .. ">"),
-    },
-    row { text.highlight("NeogitSubtleText")("CommitDate: "), text(info.committer_date) },
   }
+
+  if info.change_id and info.change_id ~= "" then
+    table.insert(header, row {
+      text.highlight("NeojSubtleText")("Change ID: "),
+      text.highlight("NeojBranch")(info.change_id),
+    })
+  end
+
+  table.insert(header, row {
+    text.highlight("NeojSubtleText")("Author:    "),
+    text((info.author_name or "") .. " <" .. (info.author_email or "") .. ">"),
+  })
+  table.insert(header, row {
+    text.highlight("NeojSubtleText")("Date:      "),
+    text(info.author_date or ""),
+  })
+
+  return col(header)
 end
 
 function M.SignatureBlock(signature_block)
@@ -72,7 +82,7 @@ function M.CommitView(info, overview, signature_block, item_filter)
   return {
     M.CommitHeader(info),
     text(""),
-    col(map(info.description, text), { highlight = "NeogitCommitViewDescription", tag = "Description" }),
+    col(map(info.description, text), { highlight = "NeojCommitViewDescription", tag = "Description" }),
     text(""),
     M.SignatureBlock(signature_block),
     text(overview.summary),

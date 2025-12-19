@@ -2,7 +2,7 @@ local config = require("neoj.config")
 local Buffer = require("neoj.lib.buffer")
 local ui = require("neoj.buffers.status.ui")
 local popups = require("neoj.popups")
-local git = require("neoj.lib.git")
+local jj = require("neoj.lib.jj")
 local Watcher = require("neoj.watcher")
 local a = require("plenary.async")
 local logger = require("neoj.logger") -- TODO: Add logging
@@ -14,7 +14,7 @@ local event = require("neoj.lib.event")
 
 ---@class StatusBuffer
 ---@field buffer Buffer instance
----@field config NeogitConfig
+---@field config NeojConfig
 ---@field root string
 ---@field cwd string
 local M = {}
@@ -40,7 +40,7 @@ function M.instance(dir)
   return instances[vim.fs.normalize(dir)]
 end
 
----@param config NeogitConfig
+---@param config NeojConfig
 ---@param root string
 ---@param cwd string
 ---@return StatusBuffer
@@ -95,8 +95,8 @@ function M:open(kind)
   local mappings = config.get_reversed_status_maps()
 
   self.buffer = Buffer.create {
-    name = "NeogitStatus",
-    filetype = "NeogitStatus",
+    name = "NeojStatus",
+    filetype = "NeojStatus",
     cwd = self.cwd,
     context_highlight = not config.values.disable_context_highlighting,
     kind = kind or config.values.kind or "tab",
@@ -114,30 +114,13 @@ function M:open(kind)
     --stylua: ignore start
     mappings = {
       v = {
-        [mappings["Discard"]]                   = self:_action("v_discard"),
-        [mappings["Stage"]]                     = self:_action("v_stage"),
-        [mappings["Unstage"]]                   = self:_action("v_unstage"),
-        [mappings["Untrack"]]                   = self:_action("v_untrack"),
-        [popups.mapping_for("BisectPopup")]     = self:_action("v_bisect_popup"),
-        [popups.mapping_for("BranchPopup")]     = self:_action("v_branch_popup"),
-        [popups.mapping_for("CherryPickPopup")] = self:_action("v_cherry_pick_popup"),
-        [popups.mapping_for("CommitPopup")]     = self:_action("v_commit_popup"),
-        [popups.mapping_for("DiffPopup")]       = self:_action("v_diff_popup"),
+        [mappings["Discard"]]                   = self:_action("n_jj_discard"),
+        [popups.mapping_for("BookmarkPopup")]   = self:_action("v_bookmark_popup"),
+        [popups.mapping_for("DescribePopup")]   = self:_action("v_describe_popup"),
         [popups.mapping_for("FetchPopup")]      = self:_action("v_fetch_popup"),
         [popups.mapping_for("HelpPopup")]       = self:_action("v_help_popup"),
-        [popups.mapping_for("IgnorePopup")]     = self:_action("v_ignore_popup"),
-        [popups.mapping_for("LogPopup")]        = self:_action("v_log_popup"),
-        [popups.mapping_for("MarginPopup")]     = self:_action("v_margin_popup"),
-        [popups.mapping_for("MergePopup")]      = self:_action("v_merge_popup"),
-        [popups.mapping_for("PullPopup")]       = self:_action("v_pull_popup"),
         [popups.mapping_for("PushPopup")]       = self:_action("v_push_popup"),
-        [popups.mapping_for("RebasePopup")]     = self:_action("v_rebase_popup"),
-        [popups.mapping_for("RemotePopup")]     = self:_action("v_remote_popup"),
-        [popups.mapping_for("ResetPopup")]      = self:_action("v_reset_popup"),
-        [popups.mapping_for("RevertPopup")]     = self:_action("v_revert_popup"),
-        [popups.mapping_for("StashPopup")]      = self:_action("v_stash_popup"),
-        [popups.mapping_for("TagPopup")]        = self:_action("v_tag_popup"),
-        [popups.mapping_for("WorktreePopup")]   = self:_action("v_worktree_popup"),
+        [popups.mapping_for("SquashPopup")]     = self:_action("v_squash_popup"),
       },
       n = {
         [mappings["Command"]]                   = self:_action("n_command"),
@@ -160,41 +143,21 @@ function M:open(kind)
         [mappings["CommandHistory"]]            = self:_action("n_command_history"),
         [mappings["ShowRefs"]]                  = self:_action("n_show_refs"),
         [mappings["YankSelected"]]              = self:_action("n_yank_selected"),
-        [mappings["Discard"]]                   = self:_action("n_discard"),
+        [mappings["Discard"]]                   = self:_action("n_jj_discard"),
         [mappings["GoToNextHunkHeader"]]        = self:_action("n_go_to_next_hunk_header"),
         [mappings["GoToPreviousHunkHeader"]]    = self:_action("n_go_to_previous_hunk_header"),
-        [mappings["InitRepo"]]                  = self:_action("n_init_repo"),
-        [mappings["Stage"]]                     = self:_action("n_stage"),
-        [mappings["StageAll"]]                  = self:_action("n_stage_all"),
-        [mappings["StageUnstaged"]]             = self:_action("n_stage_unstaged"),
-        [mappings["Unstage"]]                   = self:_action("n_unstage"),
-        [mappings["UnstageStaged"]]             = self:_action("n_unstage_staged"),
         [mappings["GoToFile"]]                  = self:_action("n_goto_file"),
         [mappings["TabOpen"]]                   = self:_action("n_tab_open"),
         [mappings["SplitOpen"]]                 = self:_action("n_split_open"),
         [mappings["VSplitOpen"]]                = self:_action("n_vertical_split_open"),
         [mappings["NextSection"]]               = self:_action("n_next_section"),
         [mappings["PreviousSection"]]           = self:_action("n_prev_section"),
-        [popups.mapping_for("BisectPopup")]     = self:_action("n_bisect_popup"),
-        [popups.mapping_for("BranchPopup")]     = self:_action("n_branch_popup"),
-        [popups.mapping_for("CherryPickPopup")] = self:_action("n_cherry_pick_popup"),
-        [popups.mapping_for("CommitPopup")]     = self:_action("n_commit_popup"),
-        [popups.mapping_for("DiffPopup")]       = self:_action("n_diff_popup"),
+        [popups.mapping_for("BookmarkPopup")]   = self:_action("n_bookmark_popup"),
+        [popups.mapping_for("DescribePopup")]   = self:_action("n_describe_popup"),
         [popups.mapping_for("FetchPopup")]      = self:_action("n_fetch_popup"),
         [popups.mapping_for("HelpPopup")]       = self:_action("n_help_popup"),
-        [popups.mapping_for("IgnorePopup")]     = self:_action("n_ignore_popup"),
-        [popups.mapping_for("LogPopup")]        = self:_action("n_log_popup"),
-        [popups.mapping_for("MarginPopup")]     = self:_action("n_margin_popup"),
-        [popups.mapping_for("MergePopup")]      = self:_action("n_merge_popup"),
-        [popups.mapping_for("PullPopup")]       = self:_action("n_pull_popup"),
         [popups.mapping_for("PushPopup")]       = self:_action("n_push_popup"),
-        [popups.mapping_for("RebasePopup")]     = self:_action("n_rebase_popup"),
-        [popups.mapping_for("RemotePopup")]     = self:_action("n_remote_popup"),
-        [popups.mapping_for("ResetPopup")]      = self:_action("n_reset_popup"),
-        [popups.mapping_for("RevertPopup")]     = self:_action("n_revert_popup"),
-        [popups.mapping_for("StashPopup")]      = self:_action("n_stash_popup"),
-        [popups.mapping_for("TagPopup")]        = self:_action("n_tag_popup"),
-        [popups.mapping_for("WorktreePopup")]   = self:_action("n_worktree_popup"),
+        [popups.mapping_for("SquashPopup")]     = self:_action("n_squash_popup"),
         ["V"]                                   = function()
           vim.cmd("norm! V")
         end,
@@ -207,7 +170,8 @@ function M:open(kind)
       vim.o.autochdir = false
     end,
     render = function()
-      return ui.Status(git.repo.state, self.config)
+      local repo = require("neoj.lib.jj.repository").instance(self.root)
+      return ui.Status(repo, self.config)
     end,
     ---@param buffer Buffer
     ---@param _win any
@@ -216,10 +180,7 @@ function M:open(kind)
       buffer:move_cursor(buffer.ui:first_section().first)
     end,
     user_autocmds = {
-      -- Resetting doesn't yield the correct repo state instantly, so we need to re-refresh after a few seconds
-      -- in order to show the user the correct state.
-      ["NeogitReset"] = self:deferred_refresh("reset"),
-      ["NeogitBranchReset"] = self:deferred_refresh("reset_branch"),
+      ["NeojReset"] = self:deferred_refresh("reset"),
     },
     autocmds = {
       ["FocusGained"] = self:deferred_refresh("focused", 10),
@@ -252,8 +213,10 @@ function M:chdir(dir)
   vim.schedule(function()
     logger.debug("[STATUS] Changing Dir: " .. dir)
     vim.api.nvim_set_current_dir(dir)
-    require("neoj.lib.git.repository").instance(dir)
-    self.new(config.values, git.repo.worktree_root, dir):open("replace"):dispatch_refresh()
+    local repo = require("neoj.lib.jj.repository").instance(dir)
+    if repo then
+      self.new(config.values, repo.workspace_root, dir):open("replace"):dispatch_refresh()
+    end
   end)
 end
 
@@ -267,22 +230,23 @@ end
 function M:refresh(partial, reason)
   logger.debug("[STATUS] Beginning refresh from " .. (reason or "UNKNOWN"))
 
-  -- Needs to be captured _before_ refresh because the diffs are needed, but will be changed by refreshing.
   local cursor, view
   if self.buffer and self.buffer:is_focused() then
     cursor = self.buffer.ui:get_cursor_location()
     view = self.buffer:save_view()
   end
 
-  git.repo:dispatch_refresh {
-    source = "status",
-    partial = partial,
-    callback = function()
-      self:redraw(cursor, view)
-      event.send("StatusRefreshed")
-      logger.info("[STATUS] Refresh complete")
-    end,
-  }
+  local repo = require("neoj.lib.jj.repository").instance(self.root)
+  if repo then
+    local ok, err = pcall(repo.refresh, repo, { filter = partial })
+    if not ok then
+      logger.warn("[STATUS] Refresh failed: " .. tostring(err))
+    end
+  end
+
+  self:redraw(cursor, view)
+  event.send("StatusRefreshed")
+  logger.info("[STATUS] Refresh complete")
 end
 
 ---@param cursor CursorLocation?
@@ -294,7 +258,8 @@ function M:redraw(cursor, view)
   end
 
   logger.debug("[STATUS] Rendering UI")
-  self.buffer.ui:render(unpack(ui.Status(git.repo.state, self.config)))
+  local repo = require("neoj.lib.jj.repository").instance(self.root)
+  self.buffer.ui:render(unpack(ui.Status(repo, self.config)))
 
   if self.fold_state and self.buffer then
     logger.debug("[STATUS] Restoring fold state")
@@ -329,7 +294,7 @@ end
 
 function M:reset()
   logger.debug("[STATUS] Resetting repo and refreshing - CWD: " .. vim.uv.cwd())
-  git.repo:reset()
+  require("neoj.lib.jj.repository").reset()
   self:refresh(nil, "reset")
 end
 

@@ -1,70 +1,43 @@
 local Ui = require("neoj.lib.ui")
-local Component = require("neoj.lib.ui.component")
 local util = require("neoj.lib.util")
-local config = require("neoj.config")
 
+local text = Ui.text
 local col = Ui.col
 local row = Ui.row
-local text = Ui.text
+local map = util.map
 
 local M = {}
 
-local function highlight_for_type(type)
-  if type == "commit" or type == "merge" then
-    return "String" -- Green
-  elseif type == "reset" then
-    return "Error" -- Red
-  elseif type == "checkout" or type == "branch" then
-    return "Special" -- Blue
-  elseif type == "cherry-pick" or type == "revert" then
-    return "Boolean" -- Yellow
-  elseif type:match("^rebase") or type == "amend" then
-    return "Keyword" -- Purple
-  else -- pull, clone, unknown
-    return "Operator" -- Cyan
-  end
+local function ReflogEntry(entry)
+  local change_id_short = entry.change_id and entry.change_id:sub(1, 8) or "????????"
+  local commit_id_short = entry.commit_id and entry.commit_id:sub(1, 7) or "-------"
+
+  return row({
+    text.highlight("NeojObjectId")(change_id_short),
+    text(" "),
+    text.highlight("NeojSubtleText")(commit_id_short),
+    text(" "),
+    text(entry.message or "(no description)"),
+  }, { yankable = entry.change_id })
 end
 
-M.Entry = Component.new(function(entry, total)
-  local date
-  if config.values.log_date_format == nil then
-    local date_number, date_quantifier = unpack(vim.split(entry.rel_date, " "))
-    date = date_number .. date_quantifier:sub(1, 1)
-  else
-    date = entry.commit_date
+function M.ReflogView(entries)
+  if not entries or #entries == 0 then
+    return {
+      col {
+        row { text("") },
+        row { text.highlight("NeojSubtleText")("No history") },
+      },
+    }
   end
 
-  return col({
-    row({
-      text(entry.oid:sub(1, 7), { highlight = "NeogitObjectId" }),
-      text(" "),
-      text(tostring(entry.index), { align_right = #tostring(total) + 1 }),
-      text(entry.type, { highlight = highlight_for_type(entry.type), align_right = 16 }),
-      text(entry.ref_subject),
-    }, {
-      virtual_text = {
-        { " ", "Constant" },
-        -- { util.str_clamp(entry.author_name, 20 - #tostring(date_number)), "Constant" },
-        { date, "Special" },
-      },
-    }),
-  }, {
-    oid = entry.oid,
-    item = entry,
-  })
-end)
-
----@param entries ReflogEntry[]
----@return table
-function M.View(entries)
-  local total = #entries
-  local entries = util.map(entries, function(entry)
-    return M.Entry(entry, total)
-  end)
-
-  -- TODO: Add the "+ for more" here
-
-  return entries
+  return {
+    col {
+      row { text("") },
+      row { text.highlight("NeojSectionHeader")("Change History") },
+    },
+    col(map(entries, ReflogEntry)),
+  }
 end
 
 return M

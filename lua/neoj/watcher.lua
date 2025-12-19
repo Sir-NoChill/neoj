@@ -1,13 +1,13 @@
--- Adapted from https://github.com/lewis6991/gitsigns.nvim/blob/main/lua/gitsigns/watcher.lua#L103
+-- File watcher for JJ repositories
+-- Watches the .jj directory for changes and triggers buffer refreshes
 
 local logger = require("neoj.logger")
 local util = require("neoj.lib.util")
-local git = require("neoj.lib.git")
 local config = require("neoj.config")
 local a = require("plenary.async")
 
 ---@class Watcher
----@field git_dir string
+---@field watch_dir string
 ---@field buffers table<StatusBuffer|RefsViewBuffer>
 ---@field running boolean
 ---@field fs_event_handler uv_fs_event_t
@@ -17,9 +17,11 @@ Watcher.__index = Watcher
 ---@param root string
 ---@return Watcher
 function Watcher.new(root)
+  local watch_dir = root .. "/.jj"
+
   local instance = {
     buffers = {},
-    git_dir = git.cli.worktree_git_dir(root),
+    watch_dir = watch_dir,
     running = false,
     fs_event_handler = assert(vim.uv.new_fs_event()),
   }
@@ -82,9 +84,15 @@ function Watcher:start()
     return self
   end
 
-  logger.debug("[WATCHER] Watching git dir: " .. self.git_dir)
+  -- Only watch if the directory exists
+  if vim.fn.isdirectory(self.watch_dir) ~= 1 then
+    logger.debug("[WATCHER] Watch dir does not exist: " .. self.watch_dir)
+    return self
+  end
+
+  logger.debug("[WATCHER] Watching jj dir: " .. self.watch_dir)
   self.running = true
-  self.fs_event_handler:start(self.git_dir, {}, self:fs_event_callback())
+  self.fs_event_handler:start(self.watch_dir, {}, self:fs_event_callback())
   return self
 end
 
@@ -98,18 +106,11 @@ function Watcher:stop()
     return self
   end
 
-  logger.debug("[WATCHER] Stopped watching git dir: " .. self.git_dir)
+  logger.debug("[WATCHER] Stopped watching jj dir: " .. self.watch_dir)
   self.running = false
   self.fs_event_handler:stop()
   return self
 end
-
-local WATCH_IGNORE = {
-  index = true,
-  ORIG_HEAD = true,
-  FETCH_HEAD = true,
-  COMMIT_EDITMSG = true,
-}
 
 function Watcher:fs_event_callback()
   local refresh_debounced = util.debounce_trailing(
@@ -122,24 +123,17 @@ function Watcher:fs_event_callback()
 
   return function(err, filename, events)
     if err then
-      logger.error(string.format("[WATCHER] Git dir update error: %s", err))
+      logger.error(string.format("[WATCHER] JJ dir update error: %s", err))
       return
     end
 
     local info = string.format(
-      "[WATCHER] Git dir update: '%s' %s",
+      "[WATCHER] JJ dir update: '%s' %s",
       filename,
       vim.inspect(events, { indent = "", newline = " " })
     )
 
-    -- stylua: ignore
-    if
-      filename == nil or
-      WATCH_IGNORE[filename] or
-      vim.endswith(filename, ".lock") or
-      vim.endswith(filename, "~") or
-      filename:match("%d%d%d%d")
-    then
+    if filename == nil or vim.endswith(filename, ".lock") or vim.endswith(filename, "~") then
       return
     end
 
@@ -148,15 +142,19 @@ function Watcher:fs_event_callback()
 end
 
 function Watcher:dispatch_refresh()
-  git.repo:dispatch_refresh {
-    source = "watcher",
-    callback = function()
-      for name, buffer in pairs(self.buffers) do
-        logger.debug("[WATCHER] Dispatching redraw to " .. name)
-        buffer:redraw()
-      end
-    end,
-  }
+  -- Refresh the repo state and then redraw all registered buffers
+  local repo = require("neoj.lib.jj.repository").instance()
+  if repo then
+    local ok, err = pcall(repo.refresh, repo)
+    if not ok then
+      logger.warn("[WATCHER] Refresh failed: " .. tostring(err))
+    end
+  end
+
+  for name, buffer in pairs(self.buffers) do
+    logger.debug("[WATCHER] Dispatching redraw to " .. name)
+    buffer:redraw()
+  end
 end
 
 return Watcher

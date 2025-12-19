@@ -9,7 +9,16 @@ local Watcher = require("neoj.watcher")
 
 local FuzzyFinderBuffer = require("neoj.buffers.fuzzy_finder")
 
-local git = require("neoj.lib.git")
+-- Lazy-load git for config operations (only used by git-specific popup configs)
+local git = setmetatable({}, {
+  __index = function(_, k)
+    local ok, mod = pcall(require, "neoj.lib.git")
+    if ok then
+      return mod[k]
+    end
+    return nil
+  end,
+})
 
 local a = require("plenary.async")
 
@@ -409,7 +418,7 @@ function M:show()
 
   self.buffer = Buffer.create {
     name = self.state.name,
-    filetype = "NeogitPopup",
+    filetype = "NeojPopup",
     kind = "popup",
     mappings = self:mappings(),
     status_column = " ",
@@ -424,15 +433,15 @@ function M:show()
 
       if self.state.env.highlight then
         for i = 1, #self.state.env.highlight, 1 do
-          vim.fn.matchadd("NeogitPopupBranchName", self.state.env.highlight[i], 100)
+          vim.fn.matchadd("NeojPopupBranchName", self.state.env.highlight[i], 100)
         end
       else
-        vim.fn.matchadd("NeogitPopupBranchName", git.repo.state.head.branch, 100)
+        vim.fn.matchadd("NeojPopupBranchName", git.repo.state.head.branch, 100)
       end
 
       if self.state.env.bold then
         for i = 1, #self.state.env.bold, 1 do
-          vim.fn.matchadd("NeogitPopupBold", self.state.env.bold[i], 100)
+          vim.fn.matchadd("NeojPopupBold", self.state.env.bold[i], 100)
         end
       end
 

@@ -165,7 +165,7 @@ end
 ---@class JJCommandRoot: JJCommandBuilder
 -- jj root has no flags
 
----@class NeogitJJCLI
+---@class NeojJJCLI
 ---@field status       JJCommandStatus
 ---@field diff         JJCommandDiff
 ---@field describe     JJCommandDescribe
@@ -208,6 +208,10 @@ local configurations = {
   -- ============================================================================
 
   status = config {},
+
+  -- init = config {
+  --
+  -- },
 
   diff = config {
     flags = {

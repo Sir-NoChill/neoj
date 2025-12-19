@@ -28,14 +28,14 @@ Buffer.__index = Buffer
 ---@return Buffer
 function Buffer:new(handle, win_handle)
   local this = {
-    autocmd_group = api.nvim_create_augroup("Neogit-augroup-" .. handle, { clear = true }),
+    autocmd_group = api.nvim_create_augroup("Neoj-augroup-" .. handle, { clear = true }),
     handle = handle,
     win_handle = win_handle,
     border = nil,
     kind = nil, -- how the buffer was opened. For more information look at the create function
     name = nil,
     namespaces = {
-      default = api.nvim_create_namespace("neogit-buffer-" .. handle),
+      default = api.nvim_create_namespace("neoj-buffer-" .. handle),
     },
   }
 
@@ -355,7 +355,7 @@ function Buffer:show()
       api.nvim_win_set_cursor(content_window, { 1, 0 })
       win = content_window
     elseif self.kind == "popup" then
-      -- local title, _ = self.name:gsub("^Neogit", ""):gsub("Popup$", "")
+      -- local title, _ = self.name:gsub("^Neoj", ""):gsub("Popup$", "")
 
       local content_window = api.nvim_open_win(self.handle, true, {
         anchor = "SW",
@@ -504,7 +504,7 @@ end
 function Buffer:create_namespace(name)
   assert(name, "Namespace must have a name")
 
-  local namespace = "neogit-buffer-" .. self.handle .. "-" .. name
+  local namespace = "neoj-buffer-" .. self.handle .. "-" .. name
   if not self.namespaces[namespace] then
     self.namespaces[namespace] = api.nvim_create_namespace(namespace)
   end
@@ -517,7 +517,7 @@ end
 function Buffer:get_namespace_id(name)
   local ns_id
   if name and name ~= "default" then
-    ns_id = self.namespaces["neogit-buffer-" .. self.handle .. "-" .. name]
+    ns_id = self.namespaces["neoj-buffer-" .. self.handle .. "-" .. name]
   else
     ns_id = self.namespaces.default
   end
@@ -606,7 +606,7 @@ function Buffer:set_header(text, scroll)
   -- Create a blank line at the top of the buffer so our floating window doesn't
   -- hide any content
   self:set_extmark(self:get_namespace_id("default"), 0, 0, {
-    virt_lines = { { { "", "NeogitObjectId" } } },
+    virt_lines = { { { "", "NeojObjectId" } } },
     virt_lines_above = true,
   })
 
@@ -631,9 +631,9 @@ function Buffer:set_header(text, scroll)
     border = "none",
   })
   vim.wo[winid].wrap = false
-  vim.wo[winid].winhl = "NormalFloat:NeogitFloatHeader"
+  vim.wo[winid].winhl = "NormalFloat:NeojFloatHeader"
 
-  fn.matchadd("NeogitFloatHeaderHighlight", [[\v\<cr\>|\<esc\>]], 100, -1, { window = winid })
+  fn.matchadd("NeojFloatHeaderHighlight", [[\v\<cr\>|\<esc\>]], 100, -1, { window = winid })
   self.header_win_handle = winid
 
   if scroll then
@@ -774,14 +774,14 @@ function Buffer.create(config)
     buffer:set_window_option("listchars", "")
     buffer:set_window_option("list", false)
     buffer:call(function()
-      vim.opt_local.winhl:append("Folded:NeogitFold")
-      vim.opt_local.winhl:append("FoldColumn:NeogitFoldColumn")
-      vim.opt_local.winhl:append("SignColumn:NeogitSignColumn")
-      vim.opt_local.winhl:append("Normal:NeogitNormal")
-      vim.opt_local.winhl:append("NormalFloat:NeogitNormalFloat")
-      vim.opt_local.winhl:append("FloatBorder:NeogitFloatBorder")
-      vim.opt_local.winhl:append("WinSeparator:NeogitWinSeparator")
-      vim.opt_local.winhl:append("CursorLineNr:NeogitCursorLineNr")
+      vim.opt_local.winhl:append("Folded:NeojFold")
+      vim.opt_local.winhl:append("FoldColumn:NeojFoldColumn")
+      vim.opt_local.winhl:append("SignColumn:NeojSignColumn")
+      vim.opt_local.winhl:append("Normal:NeojNormal")
+      vim.opt_local.winhl:append("NormalFloat:NeojNormalFloat")
+      vim.opt_local.winhl:append("FloatBorder:NeojFloatBorder")
+      vim.opt_local.winhl:append("WinSeparator:NeojWinSeparator")
+      vim.opt_local.winhl:append("CursorLineNr:NeojCursorLineNr")
       vim.opt_local.fillchars:append("fold: ")
     end)
 
@@ -874,7 +874,7 @@ function Buffer.create(config)
 
         for line = start, stop do
           local line_hl = ("%s%s"):format(
-            buffer.ui:get_line_highlight(line) or "NeogitDiffContext",
+            buffer.ui:get_line_highlight(line) or "NeojDiffContext",
             line == cursor and "Cursor" or "Highlight"
           )
 
@@ -901,7 +901,7 @@ function Buffer.create(config)
         local item = buffer.ui:find_component_by_oid(active_oid)
         if item and item.first and item.last then
           for line = item.first, item.last do
-            buffer:add_line_highlight(line - 1, "NeogitActiveItem", {
+            buffer:add_line_highlight(line - 1, "NeojActiveItem", {
               priority = 200,
               namespace = "ActiveItem",
             })
@@ -937,20 +937,20 @@ function Buffer.create(config)
             local fold
 
             if fn.foldclosed(line) == -1 then
-              fold = "NeogitOpen"
+              fold = "NeojOpen"
             else
-              fold = "NeogitClosed"
+              fold = "NeojClosed"
             end
 
             buffer:place_sign(line, fold .. string.lower(foldmarkers[line]), {
               namespace = "FoldSigns",
-              highlight = "NeogitSubtleText",
-              cursor_hl = "NeogitCursorLine",
+              highlight = "NeojSubtleText",
+              cursor_hl = "NeojCursorLine",
             })
           else
-            buffer:place_sign(line, "NeogitBlank", {
+            buffer:place_sign(line, "NeojBlank", {
               namespace = "FoldSigns",
-              cursor_hl = "NeogitCursorLine",
+              cursor_hl = "NeojCursorLine",
             })
           end
         end

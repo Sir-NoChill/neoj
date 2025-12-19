@@ -18,6 +18,7 @@ local DiffHunks = common.DiffHunks
 
 local M = {}
 
+-- Hint bar for JJ (no stage/unstage)
 local HINT = Component.new(function(props)
   ---@return table<string, string[]>
   local function reversed_lookup(tbl)
@@ -50,155 +51,63 @@ local HINT = Component.new(function(props)
     end
 
     return row {
-      text.highlight("NeogitPopupActionKey")(key_hint),
+      text.highlight("NeojPopupActionKey")(key_hint),
       text(" "),
       text(hint),
     }
   end
 
   return row {
-    text.highlight("NeogitSubtleText")("Hint: "),
+    text.highlight("NeojSubtleText")("Hint: "),
     entry("Toggle", "toggle"),
-    text.highlight("NeogitSubtleText")(" | "),
-    entry("Stage", "stage"),
-    text.highlight("NeogitSubtleText")(" | "),
-    entry("Unstage", "unstage"),
-    text.highlight("NeogitSubtleText")(" | "),
+    text.highlight("NeojSubtleText")(" | "),
     entry("Discard", "discard"),
-    text.highlight("NeogitSubtleText")(" | "),
-    entry("CommitPopup", "commit"),
-    text.highlight("NeogitSubtleText")(" | "),
+    text.highlight("NeojSubtleText")(" | "),
+    entry("CommitPopup", "describe"),
+    text.highlight("NeojSubtleText")(" | "),
     entry("HelpPopup", "help"),
   }
 end)
 
-local HEAD = Component.new(function(props)
-  local show_oid = props.show_oid
-  local highlight, ref
-  if props.branch == "(detached)" then
-    highlight = "NeogitBranch"
-    ref = props.branch
-    show_oid = true
-  elseif props.remote then
-    highlight = "NeogitRemote"
-    ref = ("%s/%s"):format(props.remote, props.branch)
-  else
-    highlight = "NeogitBranch"
-    ref = props.branch
+-- Current change header (@ in jj)
+local CurrentChange = Component.new(function(props)
+  local change_id_short = props.current.change_id and props.current.change_id:sub(1, 8) or "zzzzzzzz"
+  local commit_id_short = props.current.commit_id and props.current.commit_id:sub(1, 8) or "00000000"
+
+  local status_components = {}
+  if props.current.has_conflicts then
+    table.insert(status_components, text(" "))
+    table.insert(status_components, text.highlight("NeojUntrackedfiles")("(has conflicts)"))
+  elseif props.current.is_empty then
+    table.insert(status_components, text(" "))
+    table.insert(status_components, text.highlight("NeojSubtleText")("(empty)"))
   end
 
-  local oid = props.yankable
-  if not oid or oid == "(initial)" then
-    oid = "0000000"
-  else
-    oid = oid:sub(1, 7)
-  end
-
-  return row({
-    text.highlight("NeogitStatusHEAD")(util.pad_right(props.name .. ": ", props.HEAD_padding)),
-    text.highlight("NeogitObjectId")(show_oid and oid or ""),
-    text(show_oid and " " or ""),
-    text.highlight(highlight)(ref),
-    text(" "),
-    text(props.msg or "(no commits)"),
-  }, { yankable = props.yankable })
-end)
-
-local Tag = Component.new(function(props)
-  if props.distance then
-    return row({
-      text.highlight("NeogitStatusHEAD")(util.pad_right("Tag: ", props.HEAD_padding)),
-      text.highlight("NeogitTagName")(props.name),
-      text(" ("),
-      text.highlight("NeogitTagDistance")(props.distance),
-      text(")"),
-    }, { yankable = props.yankable })
-  else
-    return row({
-      text(util.pad_right("Tag: ", props.HEAD_padding)),
-      text.highlight("NeogitTagName")(props.name),
-    }, { yankable = props.yankable })
-  end
+  return row(
+    util.merge({
+      text.highlight("NeojStatusHEAD")(util.pad_right("Current: ", props.HEAD_padding)),
+      text.highlight("NeojObjectId")(commit_id_short),
+      text(" "),
+      text.highlight("NeojBranch")(change_id_short),
+      text(" "),
+      text(props.current.description or "(no description)"),
+    }, status_components),
+    { yankable = props.current.change_id }
+  )
 end)
 
 local SectionTitle = Component.new(function(props)
-  return { text.highlight(props.highlight or "NeogitSectionHeader")(props.title) }
-end)
-
-local SectionTitleRemote = Component.new(function(props)
-  return {
-    text.highlight(props.highlight or "NeogitSectionHeader")(props.title),
-    text(" "),
-    text.highlight("NeogitRemote")(props.ref),
-  }
-end)
-
-local SectionTitleRebase = Component.new(function(props)
-  if props.onto then
-    return {
-      text.highlight(props.highlight or "NeogitSectionHeader")(props.title),
-      text(" "),
-      text.highlight("NeogitBranch")(props.head),
-      text.highlight("NeogitSectionHeader")(" onto "),
-      text.highlight(props.is_remote_ref and "NeogitRemote" or "NeogitBranch")(props.onto),
-    }
-  else
-    return {
-      text.highlight(props.highlight or "NeogitSectionHeader")(props.title),
-      text(" "),
-      text.highlight("NeogitBranch")(props.head),
-    }
-  end
-end)
-
-local SectionTitleMerge = Component.new(function(props)
-  return {
-    text.highlight(props.highlight or "NeogitSectionHeader")(props.title),
-    text(" "),
-    text.highlight("NeogitBranch")(props.branch),
-  }
+  return { text.highlight(props.highlight or "NeojSectionHeader")(props.title) }
 end)
 
 local Section = Component.new(function(props)
   local count
   if props.count then
-    count = { text(" ("), text.highlight("NeogitSectionHeaderCount")(#props.items), text(")") }
+    count = { text(" ("), text.highlight("NeojSectionHeaderCount")(#props.items), text(")") }
   end
 
   return col.tag("Section")({
     row(util.merge(props.title, count or {})),
-    col(map(props.items, props.render)),
-    EmptyLine(),
-  }, {
-    foldable = true,
-    folded = props.folded,
-    section = props.name,
-    id = props.name,
-  })
-end)
-
-local SequencerSection = Component.new(function(props)
-  return col.tag("Section")({
-    row(util.merge(props.title)),
-    col(map(props.items, props.render)),
-    EmptyLine(),
-  }, {
-    foldable = true,
-    folded = props.folded,
-    section = props.name,
-    id = props.name,
-  })
-end)
-
-local RebaseSection = Component.new(function(props)
-  return col.tag("Section")({
-    row(util.merge(props.title, {
-      text(" ("),
-      text(props.current),
-      text("/"),
-      text(#props.items - 1),
-      text(")"),
-    })),
     col(map(props.items, props.render)),
     EmptyLine(),
   }, {
@@ -223,24 +132,25 @@ local SectionItemFile = function(section, config)
         row = row + 1 -- Filename row
 
         local diff = item.diff
-        for _, hunk in ipairs(diff.hunks) do
-          hunk.first = row
-          hunk.last = row + hunk.length
-          row = hunk.last + 1
+        if diff then
+          for _, hunk in ipairs(diff.hunks) do
+            hunk.first = row
+            hunk.last = row + hunk.length
+            row = hunk.last + 1
 
-          -- Set fold state when called from ui:update()
-          if prefix then
-            local key = ("%s--%s"):format(prefix, hunk.hash)
-            if ui._node_fold_state and ui._node_fold_state[key] then
-              hunk._folded = ui._node_fold_state[key].folded
+            if prefix then
+              local key = ("%s--%s"):format(prefix, hunk.hash)
+              if ui._node_fold_state and ui._node_fold_state[key] then
+                hunk._folded = ui._node_fold_state[key].folded
+              end
             end
           end
-        end
 
-        ui.buf:with_locked_viewport(function()
-          this:append(DiffHunks(diff))
-          ui:update()
-        end)
+          ui.buf:with_locked_viewport(function()
+            this:append(DiffHunks(diff))
+            ui:update()
+          end)
+        end
       end)
     end
 
@@ -255,49 +165,13 @@ local SectionItemFile = function(section, config)
       )
     end
 
-    local unmerged_types = {
-      ["DD"] = " (both deleted)",
-      ["DU"] = " (deleted by us)",
-      ["UD"] = " (deleted by them)",
-      ["AA"] = " (both added)",
-      ["AU"] = " (added by us)",
-      ["UA"] = " (added by them)",
-    }
-
     local name = item.original_name and ("%s -> %s"):format(item.original_name, item.name) or item.name
-    local highlight = ("NeogitChange%s%s"):format(item.mode:gsub("%?", "Untracked"), section)
-
-    local file_mode_change = text("")
-    if
-      item.file_mode
-      and item.file_mode.worktree ~= item.file_mode.head
-      and tonumber(item.file_mode.head) > 0
-    then
-      file_mode_change =
-        text.highlight("NeogitSubtleText")((" %s -> %s"):format(item.file_mode.head, item.file_mode.worktree))
-    end
-
-    local submodule = text("")
-    if item.submodule then
-      local submodule_text
-      if item.submodule.commit_changed then
-        submodule_text = " (new commits)"
-      elseif item.submodule.has_tracked_changes then
-        submodule_text = " (modified content)"
-      elseif item.submodule.has_untracked_changes then
-        submodule_text = " (untracked content)"
-      end
-
-      submodule = text.highlight("NeogitTagName")(submodule_text)
-    end
+    local highlight = ("NeojChange%s%s"):format(item.mode:gsub("%?", "Untracked"), section)
 
     return col.tag("Item")({
       row {
         text.highlight(highlight)(mode_text),
         text(name),
-        text.highlight("NeogitSubtleText")(unmerged_types[item.mode] or ""),
-        file_mode_change,
-        submodule,
       },
     }, {
       foldable = true,
@@ -312,316 +186,81 @@ local SectionItemFile = function(section, config)
   end)
 end
 
-local SectionItemStash = Component.new(function(item)
-  local name = ("stash@{%s}"):format(item.idx)
-  return row({
-    text.highlight("NeogitSubtleText")(name),
-    text.highlight("NeogitSubtleText")(": "),
-    text(item.message),
-  }, { yankable = item.oid, item = item })
-end)
+local SectionItemRecent = Component.new(function(item)
+  local change_id_short = item.change_id and item.change_id:sub(1, 8) or "????????"
+  local commit_id_short = item.commit_id and item.commit_id:sub(1, 7) or "-------"
 
-local SectionItemCommit = Component.new(function(item)
-  local ref = {}
-  local ref_last = {}
-
-  if item.commit.ref_name ~= "" and state.get({ "NeogitMarginPopup", "decorate" }, true) then
-    -- Render local only branches first
-    for name, _ in pairs(item.decoration.locals) do
-      if name:match("^refs/") then
-        table.insert(ref_last, text(name, { highlight = "NeogitGraphGray" }))
-        table.insert(ref_last, text(" "))
-      elseif item.decoration.remotes[name] == nil then
-        local branch_highlight = item.decoration.head == name and "NeogitBranchHead" or "NeogitBranch"
-        table.insert(ref, text(name, { highlight = branch_highlight }))
-        table.insert(ref, text(" "))
+  local bookmark_components = {}
+  if item.bookmarks and #item.bookmarks > 0 then
+    table.insert(bookmark_components, text(" "))
+    table.insert(bookmark_components, text.highlight("NeojSubtleText")("("))
+    for i, bookmark in ipairs(item.bookmarks) do
+      if i > 1 then
+        table.insert(bookmark_components, text.highlight("NeojSubtleText")(", "))
       end
+      table.insert(bookmark_components, text.highlight("NeojBranch")(bookmark))
     end
-
-    -- Render tracked (local+remote) branches next
-    for name, remotes in pairs(item.decoration.remotes) do
-      if #remotes == 1 then
-        table.insert(ref, text(remotes[1] .. "/", { highlight = "NeogitRemote" }))
-      end
-
-      if #remotes > 1 then
-        table.insert(ref, text("{" .. table.concat(remotes, ",") .. "}/", { highlight = "NeogitRemote" }))
-      end
-
-      local branch_highlight = item.decoration.head == name and "NeogitBranchHead" or "NeogitBranch"
-      local locally = item.decoration.locals[name] ~= nil
-      table.insert(ref, text(name, { highlight = locally and branch_highlight or "NeogitRemote" }))
-      table.insert(ref, text(" "))
-    end
-
-    -- Render tags
-    for _, tag in pairs(item.decoration.tags) do
-      table.insert(ref, text(tag, { highlight = "NeogitTagName" }))
-      table.insert(ref, text(" "))
-    end
+    table.insert(bookmark_components, text.highlight("NeojSubtleText")(")"))
   end
 
-  local virtual_text
-
-  -- Render margin, if visible
-  if state.get({ "margin", "visibility" }, false) then
-    local is_shortstat = state.get({ "margin", "shortstat" }, false)
-
-    if is_shortstat then
-      local cli_shortstat = item.shortstat
-      local files_changed
-      local insertions
-      local deletions
-
-      files_changed = cli_shortstat:match("^ (%d+) files?")
-      files_changed = util.str_min_width(files_changed, 3, nil, { mode = "insert" })
-      insertions = cli_shortstat:match("(%d+) insertions?")
-      insertions = util.str_min_width(insertions and insertions .. "+" or " ", 5, nil, { mode = "insert" })
-      deletions = cli_shortstat:match("(%d+) deletions?")
-      deletions = util.str_min_width(deletions and deletions .. "-" or " ", 5, nil, { mode = "insert" })
-
-      virtual_text = {
-        { " ", "Constant" },
-        { insertions, "NeogitDiffAdditions" },
-        { " ", "Constant" },
-        { deletions, "NeogitDiffDeletions" },
-        { " ", "Constant" },
-        { files_changed, "NeogitSubtleText" },
-      }
-    else -- Author & date margin
-      local margin_date_style = state.get({ "margin", "date_style" }, 1)
-      local details = state.get({ "margin", "details" }, false)
-
-      local date
-      local rel_date
-      local date_width = 10
-      local clamp_width = 30 -- to avoid having too much space when relative date is short
-
-      -- Render date
-      if item.commit.rel_date:match(" years?,") then
-        rel_date, _ = item.commit.rel_date:gsub(" years?,", "y")
-        rel_date = rel_date .. " "
-      elseif item.commit.rel_date:match("^%d ") then
-        rel_date = " " .. item.commit.rel_date
-      else
-        rel_date = item.commit.rel_date
-      end
-
-      if margin_date_style == 1 then -- relative date (short)
-        local unpacked = vim.split(rel_date, " ")
-
-        -- above, we added a space if the rel_date started with a single number
-        -- we get the last two elements to deal with that
-        local date_number = unpacked[#unpacked - 1]
-        local date_quantifier = unpacked[#unpacked]
-        if date_quantifier:match("months?") then
-          date_quantifier = date_quantifier:gsub("m", "M") -- to distinguish from minutes
-        end
-
-        -- add back the space if we have a single number
-        local left_pad
-        if #unpacked > 2 then
-          left_pad = " "
-        else
-          left_pad = ""
-        end
-
-        date = left_pad .. date_number .. date_quantifier:sub(1, 1)
-        date_width = 3
-        clamp_width = 23
-      elseif margin_date_style == 2 then -- relative date (long)
-        date = rel_date
-        date_width = 10
-      else -- local iso date
-        if config.values.log_date_format == nil then
-          -- we get the unix date to be able to convert the date to the local timezone
-          date = os.date("%Y-%m-%d %H:%M", item.commit.unix_date)
-          date_width = 16 -- TODO: what should the width be here?
-        else
-          date = item.commit.log_date
-          date_width = 16
-        end
-      end
-
-      local author_table = { "" }
-      if details then
-        author_table = {
-          util.str_clamp(item.commit.author_name, clamp_width - (#date > date_width and #date or date_width)),
-          "NeogitGraphAuthor",
-        }
-      end
-
-      virtual_text = {
-        { " ", "Constant" },
-        author_table,
-        { util.str_min_width(date, date_width), "Special" },
-      }
-    end
-  end
+  local current_indicator = item.is_current and "@ " or "  "
 
   return row(
-    util.merge(
-      { text.highlight("NeogitObjectId")(item.commit.abbreviated_commit) },
-      { text(" ") },
-      ref,
-      ref_last,
-      { text(item.commit.subject) }
-    ),
-    {
-      virtual_text = virtual_text,
-      oid = item.commit.oid,
-      yankable = item.commit.oid,
-      item = item,
-    }
+    util.merge({
+      text(current_indicator),
+      text.highlight("NeojObjectId")(change_id_short),
+      text(" "),
+      text.highlight("NeojSubtleText")(commit_id_short),
+      text(" "),
+      text(item.description or "(no description)"),
+    }, bookmark_components),
+    { yankable = item.change_id }
   )
 end)
 
-local SectionItemRebase = Component.new(function(item)
-  if item.oid then
-    local action_hl = (item.done and "NeojRebaseDone")
-      or (item.action == "onto" and "NeogitGraphBlue")
-      or "NeogitGraphOrange"
+local SectionItemBookmark = Component.new(function(item)
+  local change_id_short = item.change_id and item.change_id:sub(1, 8) or "????????"
 
-    return row({
-      text(item.stopped and "> " or "  "),
-      text.highlight(action_hl)(util.pad_right(item.action, 6)),
-      text(" "),
-      text.highlight("NeojRebaseDone")(item.abbreviated_commit),
-      text(" "),
-      text.highlight(item.done and "NeojRebaseDone")(item.subject),
-    }, { yankable = item.oid, oid = item.oid })
-  else
-    return row {
-      text.highlight("NeogitGraphOrange")(item.action),
-      text(" "),
-      text(item.subject),
-    }
-  end
-end)
+  local indicator = item.is_current and "* " or "  "
+  local name_highlight = item.is_remote and "NeojRemote" or "NeojBranch"
 
-local SectionItemSequencer = Component.new(function(item)
-  local action_hl = (item.action == "join" and "NeogitGraphRed")
-    or (item.action == "onto" and "NeogitGraphBlue")
-    or "NeogitGraphOrange"
-
-  local show_action = #item.action > 0
-  local action = show_action and util.pad_right(item.action, 6) or ""
-
-  return row({
-    text.highlight(action_hl)(action),
-    text(show_action and " " or ""),
-    text.highlight("NeogitObjectId")(item.abbreviated_commit),
-    text(" "),
-    text(item.subject),
-  }, { yankable = item.oid, oid = item.oid })
-end)
-
-local SectionItemBisect = Component.new(function(item)
-  local highlight
-  if item.action == "good" then
-    highlight = "NeogitGraphGreen"
-  elseif item.action == "bad" then
-    highlight = "NeogitGraphRed"
-  elseif item.finished then
-    highlight = "NeogitGraphBoldOrange"
+  local tracking_components = {}
+  if item.tracking then
+    table.insert(tracking_components, text(" "))
+    table.insert(tracking_components, text.highlight("NeojSubtleText")("->"))
+    table.insert(tracking_components, text(" "))
+    table.insert(tracking_components, text.highlight("NeojRemote")(item.tracking))
   end
 
-  return row({
-    text(item.finished and "> " or "  "),
-    text.highlight(highlight)(util.pad_right(item.action, 5)),
-    text(" "),
-    text.highlight("NeogitObjectId")(item.abbreviated_commit),
-    text(" "),
-    text(item.subject),
-  }, { yankable = item.oid, oid = item.oid })
-end)
-
-local BisectDetailsSection = Component.new(function(props)
-  return col.tag("Section")({
-    row(util.merge(props.title, { text(" "), text.highlight("NeogitObjectId")(props.commit.oid) })),
-    row {
-      text.highlight("NeogitSubtleText")("Author:     "),
-      text((props.commit.author_name or "") .. " <" .. (props.commit.author_email or "") .. ">"),
-    },
-    row { text.highlight("NeogitSubtleText")("AuthorDate: "), text(props.commit.author_date) },
-    row {
-      text.highlight("NeogitSubtleText")("Committer:  "),
-      text((props.commit.committer_name or "") .. " <" .. (props.commit.committer_email or "") .. ">"),
-    },
-    row { text.highlight("NeogitSubtleText")("CommitDate: "), text(props.commit.committer_date) },
-    EmptyLine(),
-    col(
-      map(props.commit.description, text),
-      { highlight = "NeogitCommitViewDescription", tag = "Description" }
-    ),
-    EmptyLine(),
-  }, {
-    foldable = true,
-    folded = props.folded,
-    section = props.name,
-    yankable = props.commit.oid,
-    id = props.name,
-  })
+  return row(
+    util.merge({
+      text(indicator),
+      text.highlight(name_highlight)(item.name),
+      text(" "),
+      text.highlight("NeojObjectId")(change_id_short),
+    }, tracking_components),
+    { yankable = item.change_id }
+  )
 end)
 
 function M.Status(state, config)
-  -- stylua: ignore start
   local show_hint = not config.disable_hint
 
-  local show_upstream = state.upstream.ref
-    and not state.head.detached
+  local show_working_copy = state.working_copy
+    and state.working_copy.items
+    and #state.working_copy.items > 0
 
-  local show_pushRemote = state.pushRemote.ref
-    and not state.head.detached
+  local show_untracked = state.untracked
+    and state.untracked.items
+    and #state.untracked.items > 0
 
-  local show_tag = state.head.tag.name
+  local show_recent = state.recent
+    and state.recent.items
+    and #state.recent.items > 0
 
-  local show_tag_distance = state.head.tag.name
-    and not state.head.detached
-
-  local show_merge = state.merge.head
-    and not config.sections.sequencer.hidden
-
-  local show_rebase = #state.rebase.items > 0
-    and not config.sections.rebase.hidden
-
-  local show_cherry_pick = state.sequencer.cherry_pick
-    and not config.sections.sequencer.hidden
-
-  local show_revert = state.sequencer.revert
-    and not config.sections.sequencer.hidden
-
-  local show_bisect = #state.bisect.items > 0
-    and not config.sections.bisect.hidden
-
-  local show_untracked = #state.untracked.items > 0
-    and not config.sections.untracked.hidden
-
-  local show_unstaged = #state.unstaged.items > 0
-    and not config.sections.unstaged.hidden
-
-  local show_staged = #state.staged.items > 0
-    and not config.sections.staged.hidden
-
-  local show_upstream_unpulled = #state.upstream.unpulled.items > 0
-    and not config.sections.unpulled_upstream.hidden
-
-  local show_pushRemote_unpulled = #state.pushRemote.unpulled.items > 0
-    and state.pushRemote.ref ~= state.upstream.ref
-    and not config.sections.unpulled_pushRemote.hidden
-
-  local show_upstream_unmerged = #state.upstream.unmerged.items > 0
-    and not config.sections.unmerged_upstream.hidden
-
-  local show_pushRemote_unmerged = #state.pushRemote.unmerged.items > 0
-    and state.pushRemote.ref ~= state.upstream.ref
-    and not config.sections.unmerged_pushRemote.hidden
-
-  local show_stashes = #state.stashes.items > 0
-    and not config.sections.stashes.hidden
-
-  local show_recent = #state.recent.items > 0
-    and not config.sections.recent.hidden
+  local show_bookmarks = state.bookmarks
+    and state.bookmarks.items
+    and #state.bookmarks.items > 0
 
   return {
     List {
@@ -629,187 +268,47 @@ function M.Status(state, config)
         show_hint and HINT { config = config },
         show_hint and EmptyLine(),
         col.tag("Section")({
-          HEAD {
-            name = "Head",
-            branch = state.head.branch,
-            oid = state.head.abbrev,
-            msg = state.head.commit_message,
-            yankable = state.head.oid,
-            show_oid = config.status.show_head_commit_hash,
-            HEAD_padding = config.status.HEAD_padding,
-          },
-          show_upstream and HEAD {
-            name = "Merge",
-            branch = state.upstream.branch,
-            remote = state.upstream.remote,
-            msg = state.upstream.commit_message,
-            yankable = state.upstream.oid,
-            show_oid = config.status.show_head_commit_hash,
-            HEAD_padding = config.status.HEAD_padding,
-          },
-          show_pushRemote and HEAD {
-            name = "Push",
-            branch = state.pushRemote.branch,
-            remote = state.pushRemote.remote,
-            msg = state.pushRemote.commit_message,
-            yankable = state.pushRemote.oid,
-            show_oid = config.status.show_head_commit_hash,
-            HEAD_padding = config.status.HEAD_padding,
-          },
-          show_tag and Tag {
-            name = state.head.tag.name,
-            distance = show_tag_distance and state.head.tag.distance,
-            yankable = state.head.tag.oid,
+          CurrentChange {
+            current = state.current,
             HEAD_padding = config.status.HEAD_padding,
           },
         }, { foldable = true, folded = config.status.HEAD_folded }),
         EmptyLine(),
-        show_merge and SequencerSection {
-          title = SectionTitleMerge {
-            title = "Merging",
-            branch = state.merge.branch,
-            highlight = "NeogitMerging",
-          },
-          render = SectionItemSequencer,
-          items = { { action = "", oid = state.merge.head, subject = state.merge.subject } },
-          folded = config.sections.sequencer.folded,
-          name = "merge",
+        show_bookmarks and Section {
+          title = SectionTitle { title = "Bookmarks", highlight = "NeojBranch" },
+          count = false,
+          render = SectionItemBookmark,
+          items = state.bookmarks.items,
+          folded = false,
+          name = "bookmarks",
         },
-        show_rebase and RebaseSection {
-          title = SectionTitleRebase {
-            title = "Rebasing",
-            head = state.rebase.head,
-            onto = state.rebase.onto.ref,
-            oid = state.rebase.onto.oid,
-            is_remote_ref = state.rebase.onto.is_remote,
-            highlight = "NeogitRebasing",
-          },
-          render = SectionItemRebase,
-          current = state.rebase.current,
-          items = state.rebase.items,
-          folded = config.sections.rebase.folded,
-          name = "rebase",
-        },
-        show_cherry_pick and SequencerSection {
-          title = SectionTitle { title = "Cherry Picking", highlight = "NeogitPicking" },
-          render = SectionItemSequencer,
-          items = util.reverse(state.sequencer.items),
-          folded = config.sections.sequencer.folded,
-          name = "cherry_pick",
-        },
-        show_revert and SequencerSection {
-          title = SectionTitle { title = "Reverting", highlight = "NeogitReverting" },
-          render = SectionItemSequencer,
-          items = util.reverse(state.sequencer.items),
-          folded = config.sections.sequencer.folded,
-          name = "revert",
-        },
-        show_bisect and BisectDetailsSection {
-          title = SectionTitle { title = "Bisecting at", highlight = "NeogitBisecting" },
-          commit = state.bisect.current,
-          folded = config.sections.bisect.folded,
-          name = "bisect_details",
-        },
-        show_bisect and SequencerSection {
-          title = SectionTitle { title = "Bisecting Log", highlight = "NeogitBisecting" },
-          render = SectionItemBisect,
-          items = state.bisect.items,
-          folded = config.sections.bisect.folded,
-          name = "bisect",
+        show_working_copy and Section {
+          title = SectionTitle { title = "Working copy changes", highlight = "NeojUnstagedchanges" },
+          count = true,
+          render = SectionItemFile("working_copy", config),
+          items = state.working_copy.items,
+          folded = config.sections.unstaged and config.sections.unstaged.folded or false,
+          name = "working_copy",
         },
         show_untracked and Section {
-          title = SectionTitle { title = "Untracked files", highlight = "NeogitUntrackedfiles" },
+          title = SectionTitle { title = "Untracked files", highlight = "NeojUntrackedfiles" },
           count = true,
           render = SectionItemFile("untracked", config),
           items = state.untracked.items,
-          folded = config.sections.untracked.folded,
+          folded = config.sections.untracked and config.sections.untracked.folded or false,
           name = "untracked",
         },
-        show_unstaged and Section {
-          title = SectionTitle { title = "Unstaged changes", highlight = "NeogitUnstagedchanges" },
-          count = true,
-          render = SectionItemFile("unstaged", config),
-          items = state.unstaged.items,
-          folded = config.sections.unstaged.folded,
-          name = "unstaged",
-        },
-        show_staged and Section {
-          title = SectionTitle { title = "Staged changes", highlight = "NeogitStagedchanges" },
-          count = true,
-          render = SectionItemFile("staged", config),
-          items = state.staged.items,
-          folded = config.sections.staged.folded,
-          name = "staged",
-        },
-        show_stashes and Section {
-          title = SectionTitle { title = "Stashes", highlight = "NeogitStashes" },
-          count = true,
-          render = SectionItemStash,
-          items = state.stashes.items,
-          folded = config.sections.stashes.folded,
-          name = "stashes",
-        },
-        show_upstream_unmerged and Section {
-          title = SectionTitleRemote {
-            title = "Unmerged into",
-            ref = state.upstream.ref,
-            highlight = "NeogitUnmergedchanges",
-          },
-          count = true,
-          render = SectionItemCommit,
-          items = state.upstream.unmerged.items,
-          folded = config.sections.unmerged_upstream.folded,
-          name = "upstream_unmerged",
-        },
-        show_pushRemote_unmerged and Section {
-          title = SectionTitleRemote {
-            title = "Unpushed to",
-            ref = state.pushRemote.ref,
-            highlight = "NeogitUnpushedchanges",
-          },
-          count = true,
-          render = SectionItemCommit,
-          items = state.pushRemote.unmerged.items,
-          folded = config.sections.unmerged_pushRemote.folded,
-          name = "pushRemote_unmerged",
-        },
-        not show_upstream_unmerged and show_recent and Section {
-          title = SectionTitle { title = "Recent Commits", highlight = "NeogitRecentcommits" },
+        show_recent and Section {
+          title = SectionTitle { title = "Recent changes", highlight = "NeojRecentcommits" },
           count = false,
-          render = SectionItemCommit,
+          render = SectionItemRecent,
           items = state.recent.items,
-          folded = config.sections.recent.folded,
+          folded = config.sections.recent and config.sections.recent.folded or false,
           name = "recent",
-        },
-        show_upstream_unpulled and Section {
-          title = SectionTitleRemote {
-            title = "Unpulled from",
-            ref = state.upstream.ref,
-            highlight = "NeogitUnpulledchanges",
-          },
-          count = true,
-          render = SectionItemCommit,
-          items = state.upstream.unpulled.items,
-          folded = config.sections.unpulled_upstream.folded,
-          name = "upstream_unpulled",
-        },
-        show_pushRemote_unpulled and Section {
-          title = SectionTitleRemote {
-            title = "Unpulled from",
-            ref = state.pushRemote.ref,
-            highlight = "NeogitUnpulledchanges",
-          },
-          count = true,
-          render = SectionItemCommit,
-          items = state.pushRemote.unpulled.items,
-          folded = config.sections.unpulled_pushRemote.folded,
-          name = "pushRemote_unpulled",
         },
       },
     },
   }
 end
-
--- stylua: ignore end
 
 return M

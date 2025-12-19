@@ -36,7 +36,7 @@ function M.system(cmd, ignore_err, error_msg)
   return result.stdout
 end
 
-M.neogit_test_base_dir = "/tmp/neogit-testing/"
+M.neogit_test_base_dir = "/tmp/neoj-testing/"
 
 local function is_macos()
   return vim.uv.os_uname().sysname == "Darwin"
